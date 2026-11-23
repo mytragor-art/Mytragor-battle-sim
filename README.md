@@ -64,6 +64,15 @@ Sem `CORS_ORIGIN`, o servidor aceita qualquer origem. Para produção, defina ex
 
 ## Scripts do cliente
 
+Em **Baralhos Salvos**, a Curva de Fragmentos agrupa as cartas pelo custo impresso (0 a 6 e 7+),
+contando todas as cópias. O custo médio usa os valores reais, inclusive acima de 7; Escolhidos e
+fragmentos visuais não entram no cálculo. Cartas não reconhecidas são indicadas fora do cálculo.
+
+Durante o mulligan, um aviso persistente mostra a ordem definida pela iniciativa: quem joga primeiro
+segue a curva base ímpar (1, 3, 5, 7, 9, 10); quem joga depois, a par (2, 4, 6, 8, 10).
+O aviso continua visível depois de confirmar a mão, até o fim do mulligan, inclusive ao reconectar.
+Validação dessas interfaces: `npm.cmd --prefix client run smoke:deck-insights`.
+
 ```bash
 cd client
 npm install

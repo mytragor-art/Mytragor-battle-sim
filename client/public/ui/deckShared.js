@@ -237,6 +237,26 @@
 		return resolveImg(def && def.img ? def.img : CARD_BACK_IMAGE);
 	}
 
+	function getFragmentCurve(cardNames) {
+		const counts = Array(8).fill(0);
+		const unavailable = [];
+		let total = 0;
+		let totalCost = 0;
+		for (const name of cardNames) {
+			const card = getCardDef(name);
+			if (card && ["leader", "chosen", "fragment"].includes(card.kind)) continue;
+			const cost = card && card.cost;
+			if (typeof cost !== "number" || !Number.isInteger(cost) || cost < 0) {
+				unavailable.push(name);
+				continue;
+			}
+			counts[Math.min(cost, 7)] += 1;
+			totalCost += cost;
+			total += 1;
+		}
+		return { counts, total, average: total ? totalCost / total : null, unavailable };
+	}
+
 	function getGridCardImg(cardName) {
 		const def = getCardDef(cardName);
 		return resolveThumbImg(def && def.img ? def.img : CARD_BACK_IMAGE);
@@ -291,6 +311,7 @@
 		deleteDeckFromFirestoreLocal,
 		encodeDeck,
 		getCardDef,
+		getFragmentCurve,
 		getCardImg,
 		getDeckKey,
 		getDeckName,

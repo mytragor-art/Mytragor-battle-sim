@@ -403,6 +403,43 @@
   white-space:nowrap;
 }
 
+.mulliganOrder{
+  --order-accent:#e0bf79;
+  display:flex;
+  align-items:center;
+  gap:14px;
+  margin:12px 0 18px;
+  padding:14px 16px;
+  border:1px solid var(--order-accent);
+  border-left-width:4px;
+  border-radius:8px;
+  background:linear-gradient(110deg,#302719,#131924);
+}
+.mulliganOrder[hidden]{ display:none; }
+.mulliganOrder[data-order="even"]{
+  --order-accent:#8bd5ef;
+  background:linear-gradient(110deg,#162d39,#131924);
+}
+.mulliganOrderBadge{
+  flex:none;
+  min-width:68px;
+  padding:8px 10px;
+  border:1px solid var(--order-accent);
+  border-radius:6px;
+  color:var(--order-accent);
+  text-align:center;
+  font-size:14px;
+  font-weight:800;
+}
+.mulliganOrderCopy{ display:flex; flex-direction:column; gap:4px; min-width:0; }
+.mulliganOrderCopy strong{ color:var(--order-accent); font-size:18px; line-height:1.25; }
+.mulliganOrderCopy span{ color:#e2e8f0; font-size:13px; line-height:1.5; }
+@media(max-width:520px){
+  .mulliganOrder{ gap:10px; padding:12px; }
+  .mulliganOrderCopy strong{ font-size:16px; }
+  .mulliganOrderBadge{ min-width:54px; padding:8px 6px; font-size:12px; }
+}
+
 .mulliganGrid{
   grid-template-columns:repeat(auto-fit, minmax(84px, 1fr));
 }

@@ -1948,6 +1948,24 @@ function updateMulliganModal(hand, submitted, opponentReady) {
     });
     modal.style.display = "flex";
 }
+function syncMulliganOrder(starterSlot) {
+    const notice = document.getElementById("mulliganOrder");
+    const badge = document.getElementById("mulliganOrderBadge");
+    const title = document.getElementById("mulliganOrderTitle");
+    const description = document.getElementById("mulliganOrderDescription");
+    if (!notice || !badge || !title || !description)
+        return;
+    notice.hidden = isSpectator || !slot || !["p1", "p2"].includes(starterSlot);
+    if (notice.hidden)
+        return;
+    const first = starterSlot === slot;
+    notice.dataset.order = first ? "odd" : "even";
+    badge.textContent = first ? "ÍMPAR" : "PAR";
+    title.textContent = first ? "Você joga primeiro" : "Você joga em segundo";
+    description.textContent = first
+        ? "Comece com 1 Fragmento. Sua curva base: 1 → 3 → 5 → 7 → 9 → 10."
+        : "Comece com 2 Fragmentos. Sua curva base: 2 → 4 → 6 → 8 → 10.";
+}
 function syncMulliganUi(state, hand) {
     const phase = String(state?.game?.phase || "");
     if (isSpectator || !slot || phase !== "MULLIGAN") {
@@ -1955,12 +1973,14 @@ function syncMulliganUi(state, hand) {
         mulliganSelectedIndexes.clear();
         clearMulliganCountdown();
         hideMulliganModal();
+        syncMulliganOrder("");
         return;
     }
     const localDone = slot === "p1" ? !!state?.game?.p1MulliganDone : !!state?.game?.p2MulliganDone;
     const opponentDone = slot === "p1" ? !!state?.game?.p2MulliganDone : !!state?.game?.p1MulliganDone;
     const deadlineAt = Number(state?.game?.mulliganDeadlineAt || 0);
     mulliganSubmitted = localDone;
+    syncMulliganOrder(String(state?.game?.starterSlot || ""));
     syncMulliganCountdown(deadlineAt);
     updateMulliganModal(hand, localDone, opponentDone);
 }
