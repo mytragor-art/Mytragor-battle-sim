@@ -13,6 +13,7 @@ export type ChoicePayload = {
 	choiceKind?: "activation" | "target" | "replacement";
 	options: ChoiceOption[];
 	allowCancel?: boolean;
+	commitBeforeReveal?: boolean;
 	multiSelect?: boolean;
 	submitLabel?: string;
 	minSelections?: number;
@@ -1626,27 +1627,38 @@ function triggerAutoEffects(
 			broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: a mão inimiga está vazia.` });
 			return;
 		}
-		const options: ChoiceOption[] = [];
-		for (let i = 0; i < foe.hand.length; i += 1) {
-			const cid = String(foe.hand[i] || "");
-			if (!cid) continue;
-			const def = findCardDef(cid);
-			const filiacao = normalizeKind(String(def?.filiacao || ""));
-			const discardable = ["religioso", "marcial", "arcana"].includes(filiacao);
-			options.push({ id: `espiao-${i}`, label: cid, side: enemySlot(slot), lane: "hand", pos: i, cardId: cid, disabled: !discardable, disabledReason: discardable ? undefined : "Esta carta não pode ser descartada por Espionagem Sorrateira." });
-		}
-		askChoice(slot, { title: `${cardId}: escolha carta para descartar`, options, allowCancel: true }, (optionId) => {
-			if (!optionId) {
-				broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: viu a mão inimiga e não descartou nenhuma carta.` });
-				return;
+		askChoice(slot, {
+			title: `${cardId}: confirmar revelação da mão inimiga?`,
+			choiceKind: "activation",
+			options: [{ id: "espiao-reveal", label: "Revelar mão", description: "Gasta a magia e seus Fragmentos. Após revelar, descarte uma carta elegível; não será possível cancelar." }],
+			allowCancel: true
+		}, (confirmationId) => {
+			if (confirmationId !== "espiao-reveal") return;
+			const options: ChoiceOption[] = [];
+			for (let i = 0; i < foe.hand.length; i += 1) {
+				const cid = String(foe.hand[i] || "");
+				if (!cid) continue;
+				const def = findCardDef(cid);
+				const filiacao = normalizeKind(String(def?.filiacao || ""));
+				const discardable = ["religioso", "marcial", "arcana"].includes(filiacao);
+				options.push({ id: `espiao-${i}`, label: cid, side: enemySlot(slot), lane: "hand", pos: i, cardId: cid, disabled: !discardable, disabledReason: discardable ? undefined : "Esta carta não pode ser descartada por Espionagem Sorrateira." });
 			}
-			const pick = options.find((o) => o.id === optionId);
-			if (!pick || pick.disabled || typeof pick.pos !== "number") return;
-			const removed = String(foe.hand[pick.pos] || "");
-			if (!removed) return;
-			foe.hand.splice(pick.pos, 1);
-			foe.grave.push(removed);
-			broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: descartou ${removed} da mão inimiga.` });
+			if (!options.some(option => !option.disabled)) {
+				options.push({ id: "espiao-done", label: "Concluir", description: "Não há carta elegível para descartar. A magia já foi gasta." });
+			}
+			askChoice(slot, { title: `${cardId}: escolha carta para descartar`, options, allowCancel: false, commitBeforeReveal: true }, (optionId) => {
+				if (optionId === "espiao-done") {
+					broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: viu a mão inimiga, sem cartas elegíveis para descartar.` });
+					return;
+				}
+				const pick = options.find((o) => o.id === optionId);
+				if (!pick || pick.disabled || typeof pick.pos !== "number") return;
+				const removed = String(foe.hand[pick.pos] || "");
+				if (!removed) return;
+				foe.hand.splice(pick.pos, 1);
+				foe.grave.push(removed);
+				broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: descartou ${removed} da mão inimiga.` });
+			});
 		});
 		return;
 	}
@@ -2728,8 +2740,9 @@ function resolveCardAction(state: MatchState, slot: Slot, cardId: string, target
 	let depth = 1;
 	let cancelled = false;
 	let committed = false;
-	const commit = () => {
-		if (cancelled || committed || pending || depth || state.phase === "FINISHED") return;
+	const deferredReveals: (() => void)[] = [];
+	const commit = (beforeReveal = false) => {
+		if (cancelled || committed || (pending && !beforeReveal) || depth || state.phase === "FINISHED") return;
 		if (!execute && draft.phase !== "FINISHED" && !events.some(event => event.name === "card_played" && event.payload.cardId === cardId && event.payload.fromHand)) return;
 		committed = true;
 		state.game = draft.game;
@@ -2742,7 +2755,19 @@ function resolveCardAction(state: MatchState, slot: Slot, cardId: string, target
 		}
 		for (const event of events) broadcast(event.name, event.payload);
 	};
+	const finishStep = () => {
+		if (depth || cancelled) return;
+		// Revealed information cannot be rolled back with the spell's payment.
+		commit(deferredReveals.length > 0);
+		if (committed) {
+			for (const reveal of deferredReveals.splice(0)) reveal();
+		}
+	};
 	const draftBroadcast = (name: string, payload: any) => {
+		if (committed) {
+			broadcast(name, payload);
+			return;
+		}
 		if (name === "error") {
 			cancelled = true;
 			broadcast(name, payload);
@@ -2753,26 +2778,34 @@ function resolveCardAction(state: MatchState, slot: Slot, cardId: string, target
 	const draftChoice: AskChoiceFn = (owner, payload, resolve) => {
 		pending += 1;
 		let answered = false;
-		askChoice(owner, { ...payload, sourceCardId: payload.sourceCardId || cardId }, optionId => {
-			if (answered || cancelled || committed) return;
+		const presentChoice = () => askChoice(owner, { ...payload, sourceCardId: payload.sourceCardId || cardId }, optionId => {
+			if (answered || cancelled) return;
 			answered = true;
 			pending -= 1;
 			const selections = optionId?.split("|") || [];
-			const invalid = selections.some(id => !payload.options.some(option => option.id === id && !option.disabled));
+			const invalid = selections.some(id => !payload.options.some(option => option.id === id && !option.disabled))
+				|| (!payload.multiSelect && selections.length > 1)
+				|| (committed && optionId == null && payload.allowCancel === false && payload.options.some(option => !option.disabled));
 			const cancelledSpell = owner === slot && payload.title.startsWith(`${cardId}:`) && optionId == null && payload.allowCancel !== false;
-			if (state.phase === "FINISHED" || invalid || cancelledSpell) {
+			if (state.phase === "FINISHED" || (!committed && (invalid || cancelledSpell))) {
 				cancelled = true;
 				return;
 			}
+			if (invalid) {
+				broadcast("error", { text: "Escolha inválida após a revelação; a primeira opção elegível será resolvida. A magia não pode ser devolvida." });
+				optionId = payload.options.find(option => !option.disabled)?.id || null;
+			}
 			depth += 1;
 			try { resolve(optionId); } finally { depth -= 1; }
-			commit();
+			finishStep();
 		});
+		if (payload.commitBeforeReveal && !committed) deferredReveals.push(presentChoice);
+		else presentChoice();
 	};
 	if (execute) execute(draft, draftBroadcast, draftChoice, draftSummoned, draftTriggered);
 	else playCard(draft, slot, cardId, targetPos, cardKind, draftBroadcast, draftSummoned, draftTriggered, draftChoice, true);
 	depth -= 1;
-	commit();
+	finishStep();
 }
 
 function agiotaHandOptions(state: MatchState, slot: Slot, summoned: Record<Slot, Set<number>>): ChoiceOption[] {

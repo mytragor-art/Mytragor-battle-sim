@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mytragor — Jogo normal + Informações (demonstração)</title>
+  <link rel="stylesheet" href="/gameplay.css">
+  <link rel="stylesheet" href="/src/animations/animations.css">
+  <link rel="stylesheet" href="/src/ui/battleTable.css">
+  <link rel="stylesheet" href="/src/ui/mobileBattle.css">
+  <link rel="stylesheet" href="/src/ui/handLayout.css">
+  <link rel="stylesheet" href="/src/ui/responsiveBattle.css">
+  <link rel="stylesheet" href="/src/ui/overlayPanels.css">
+  <link rel="stylesheet" href="/src/ui/mobileCardInspect.css">
+  <link rel="stylesheet" href="/src/ui/handOverflowFixes.css">
+  <link rel="stylesheet" href="/src/ui/fieldLayout.css">
+  <link rel="stylesheet" href="/src/ui/playerHandLayout.css">
+  <link rel="stylesheet" href="/src/ui/modalTheme.css">
+  <style>
+    body.demo { margin: 0; padding: 0; overflow: hidden; }
+    .demo * { box-sizing: border-box; }
+    .demo-banner { height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; background: #25251a; border-bottom: 1px solid #e0bf7933; color: #e7d3a2; font: 12px/1.3 "Segoe UI", sans-serif; }
+    .demo-banner strong { font-size: 10px; letter-spacing: 1.2px; }
+    .demo-banner span { color: #c2bcae; }
+    .demo-shell { display: grid; grid-template-columns: minmax(0, 1fr); height: calc(100dvh - 38px); min-height: 0; }
+    .demo-shell.info-open { grid-template-columns: minmax(0, 1fr) 320px; }
+    .demo .app { display: flex; flex-direction: column; width: 100%; max-width: none; height: 100%; min-height: 0; margin: 0; padding: 6px 8px; gap: 6px; overflow: hidden; }
+    .demo #handsCol { display: block; grid-column: auto; grid-row: auto; padding: 0; height: auto; width: 100%; max-width: none; position: static; flex: 0 0 auto; align-self: stretch; }
+    .demo #handsCol > .arenaToolbar { display: flex; flex-direction: row; align-items: center; justify-content: center; flex-wrap: wrap; width: 100%; gap: 8px; padding: 5px 8px; position: static; }
+    .demo #handsCol > .arenaToolbar .arenaStatusBar { display: flex; flex-direction: row; justify-content: center; align-items: center; width: auto; gap: 6px; }
+    .demo #handsCol > .arenaToolbar .pill, .demo #handsCol > .arenaToolbar .btn { width: auto; }
+    .demo #infoToggle { color: #f1d18a; border-color: #d6b57099; min-width: 140px; }
+    .demo #infoToggle[aria-expanded="true"] { background: #d6b570; color: #101724; }
+    .demo #arenaCol { display: flex !important; flex-direction: column; grid-column: auto; grid-row: auto; width: 100%; max-width: none; min-height: 0; flex: 1; overflow: hidden !important; }
+    .demo #enemyHandDock, .demo #arenaCol #youHandDock { position: relative !important; inset: auto !important; flex: 0 0 68px; height: 68px !important; min-height: 68px !important; width: 100% !important; max-width: none !important; padding: 0 8px !important; margin: 0 !important; overflow: hidden !important; transform: none !important; }
+    .demo #youHandDock .handDockTitle { display: block !important; color: #c2cddd; font-size: 11px; }
+    .demo #aiHand, .demo #arenaCol #youHand { display: flex !important; justify-content: center !important; align-items: center !important; gap: 4px !important; height: 45px !important; min-height: 45px !important; padding: 0 !important; margin: 0 !important; overflow: hidden !important; }
+    .demo #aiHand > .handCard, .demo #arenaCol #youHand > .handCard { flex: 0 0 30px; width: 30px !important; height: 42px !important; margin: 0 !important; padding: 0 !important; transform: none !important; }
+    .demo .boardWrap { flex: 1; min-height: 0; display: grid; place-items: center; width: 100%; overflow: hidden; }
+    .demo .scaler { display: block; flex: none; margin: 0; transform: none; }
+    .demo #boardStage { width: 1180px; height: auto; margin: 0; transform-origin: top left; }
+    .demo #board { width: 1180px; max-width: none; min-height: 800px; height: auto; margin: 0; --arena-w: 1180; --arena-h: 800; --slot-w: 88px; --slot-h: 122px; }
+    .demo #board .card { cursor: default; }
+    .demo #board .slotCard { padding: 0; width: 100%; height: 100%; margin: 0; }
+    .demo #board .demo-hp { position: absolute; bottom: 3px; right: 3px; z-index: 6; padding: 3px 6px; border: 1px solid #ffffff35; border-radius: 5px; background: #11291deb; color: #a8f0bb; font: 700 12px/1 "Segoe UI", sans-serif; }
+    .demo #board .demo-attacker { box-shadow: 0 0 0 3px #f4cd72, 0 0 22px #f4cd7255; }
+    .demo #board .demo-target { box-shadow: 0 0 0 3px #f69690, 0 0 22px #f6969055; }
+    .demo #board .phaseItem.active { color: #f1d18a; }
+    .demo #board .phaseItem.active .phaseNode { background: #f1d18a; box-shadow: 0 0 10px #f1d18a66; }
+    .demo .mobilePlayHint { display: none; }
+    .info-panel { padding: 18px 16px; border-left: 1px solid #d6b57040; background: #0b1422; overflow: auto; min-height: 0; color: #e7edf4; font: 13px/1.5 "Segoe UI", sans-serif; }
+    .info-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .info-heading h2 { margin: 0; font-size: 17px; color: #ecd29d; }
+    .info-heading button { border: 1px solid #ffffff35; border-radius: 5px; background: #ffffff08; color: #ecd29d; padding: 5px 8px; cursor: pointer; }
+    .info-panel .caption { margin: 6px 0 15px; font-size: 11px; color: #9eb0c4; }
+    .series-score { border: 1px solid #d6b57035; border-radius: 8px; padding: 13px; text-align: center; background: #d6b57008; }
+    .series-score small { font-size: 10px; letter-spacing: 1px; color: #b9ac91; }
+    .series-score strong { display: block; margin-top: 7px; font-size: 23px; color: #efd59d; }
+    .live-notice { margin: 14px 0; padding: 9px; border: 1px solid #4fb79540; border-radius: 6px; color: #a2dccc; background: #4fb79508; font-size: 11px; }
+    .info-panel h3 { margin: 18px 0 9px; font-size: 12px; color: #d6b570; letter-spacing: 1px; }
+    .info-card { display: flex; align-items: center; gap: 12px; }
+    .info-card img { width: 90px; height: 126px; object-fit: contain; flex: none; }
+    .info-card strong { font-size: 15px; }
+    .info-card p { margin: 6px 0; color: #c2ccda; font-size: 12px; }
+    .info-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .info-summary div { padding: 10px; background: #ffffff04; border: 1px solid #ffffff10; border-radius: 6px; font-size: 11px; }
+    .info-summary b { display: block; margin-bottom: 5px; color: #e8d2a2; }
+    #eventList { padding-left: 18px; margin: 0; color: #c2ccda; font-size: 11px; }
+    #eventList li { margin-bottom: 9px; }
+    #loadError { padding: 25px; color: #ffb4ae; }
+    [hidden] { display: none !important; }
+    @media (max-width: 760px) {
+      .demo-banner { height: 50px; padding: 6px 10px; flex-wrap: wrap; gap: 3px; font-size: 10px; }
+      .demo-shell { height: calc(100dvh - 50px); }
+      .demo-shell.info-open { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 40%); }
+      .info-panel { border-left: 0; border-top: 1px solid #d6b57040; padding: 10px; }
+      .demo #handsCol > .arenaToolbar .btn, .demo .pill { font-size: 10px; padding: 5px 6px; min-height: 26px; }
+      .demo #enemyHandDock, .demo #arenaCol #youHandDock { flex-basis: 52px; height: 52px !important; min-height: 52px !important; }
+      .demo #aiHand, .demo #arenaCol #youHand { height: 30px !important; min-height: 30px !important; }
+      .demo #aiHand > .handCard, .demo #arenaCol #youHand > .handCard { width: 20px !important; height: 28px !important; flex-basis: 20px; }
+    }
+  </style>
+</head>
+<body class="gameRoom demo">
+  <header class="demo-banner">
+    <strong>DEMONSTRAÇÃO LOCAL · NÃO É UMA PARTIDA REAL</strong>
+    <span>Mesmo campo + botão Informações · eventos fictícios a cada 5 segundos</span>
+  </header>
+  <main class="demo-shell" id="demoShell">
+    <div class="app" id="mount"><p>Carregando o visual normal do jogo…</p></div>
+    <aside class="info-panel" id="infoPanel" aria-labelledby="infoTitle" hidden>
+      <div class="info-heading"><h2 id="infoTitle">Informações da transmissão</h2><button id="closeInfo" type="button">Voltar ao jogo</button></div>
+      <p class="caption">O campo permanece visível e a simulação continua.</p>
+      <div class="series-score"><small>RODADA 3 · MELHOR DE 3 · PLACAR FICTÍCIO</small><strong>Ana 1 × 0 Bruno</strong></div>
+      <div class="live-notice" id="feedStatus" role="status">Simulação em andamento.</div>
+      <h3>ÚLTIMA CARTA PÚBLICA</h3>
+      <div class="info-card"><img id="infoCardImage" alt=""><div><strong id="infoCardName"></strong><p id="infoCardText"></p></div></div>
+      <h3>RESUMO ATUAL</h3>
+      <div class="info-summary"><div><b>Ana · Valbrak</b><span id="anaSummary"></span></div><div><b>Bruno · Katsu</b><span id="brunoSummary"></span></div></div>
+      <h3>JOGADAS RECENTES</h3>
+      <ol id="eventList"></ol>
+      <p class="caption">Só informações públicas. Nenhuma mão ou ordem de deck é revelada.</p>
+    </aside>
+  </main>
+  <p id="loadError" role="alert" hidden></p>
+  <script src="/cards/cartas.js"></script>
+  <script type="module">
+    const response = await fetch("/game.html");
+    if (!response.ok) throw new Error(`Não foi possível carregar o visual do jogo: HTTP ${response.status}`);
+    const source = new DOMParser().parseFromString(await response.text(), "text/html");
+    const toolbarColumn = source.getElementById("handsCol");
+    const arenaColumn = source.getElementById("arenaCol");
+    if (!toolbarColumn || !arenaColumn) throw new Error("Estrutura do jogo não encontrada.");
+    const toolbar = toolbarColumn.querySelector(".arenaToolbar");
+    toolbar.replaceChildren();
+    const status = document.createElement("div");
+    status.className = "arenaStatusBar";
+    status.innerHTML = '<div class="pill">Turno: <b id="turn">7</b></div><div class="pill">Fase: <b id="turnPhase">Preparação</b></div><div class="pill">Vez: <b id="turnSlot">Ana</b></div>';
+    const infoToggle = document.createElement("button");
+    infoToggle.id = "infoToggle";
+    infoToggle.className = "btn";
+    infoToggle.type = "button";
+    infoToggle.textContent = "Informações";
+    infoToggle.setAttribute("aria-expanded", "false");
+    infoToggle.setAttribute("aria-controls", "infoPanel");
+    const pauseToggle = document.createElement("button");
+    pauseToggle.className = "btn";
+    pauseToggle.type = "button";
+    pauseToggle.textContent = "Pausar demonstração";
+    pauseToggle.setAttribute("aria-pressed", "false");
+    toolbar.append(status, infoToggle, pauseToggle);
+    arenaColumn.querySelector(".phaseActions").remove();
+    document.getElementById("mount").replaceChildren(toolbarColumn, arenaColumn);
+    const byId = id => document.getElementById(id);
+    const shell = byId("demoShell");
+    const panel = byId("infoPanel");
+    const fieldCards = [];
+    const data = { seq: 0, turn: 7, phase: "PREP", currentPlayer: "Ana", anaHp: 22, brunoHp: 18, card: "Mãos Flamejantes", events: ["Ana jogou Mãos Flamejantes: 2 de dano em Gladiador Veloz."] };
+    const phaseNames = { PREP: "Preparação", COMBAT: "Combate", END: "Fim" };
+    let paused = false;
+    const cardDef = name => {
+      const card = window.CARD_DEFS.find(card => card.name === name);
+      if (!card) throw new Error(`Carta fictícia não encontrada no catálogo: ${name}`);
+      return card;
+    };
+    const thumb = image => `/publicadas${image.replace(/\.png$/, ".thumb.webp")}`;
+    function createCard(name, hp) {
+      const definition = cardDef(name);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "card slotCard";
+      button.dataset.cardId = name;
+      button.setAttribute("aria-label", name);
+      const image = document.createElement("img");
+      image.className = "slotCardImg";
+      image.alt = name;
+      image.src = thumb(definition.img);
+      button.append(image);
+      if (hp != null) {
+        const badge = document.createElement("span");
+        badge.className = "demo-hp";
+        badge.textContent = `${hp} HP`;
+        button.append(badge);
+      }
+      button.addEventListener("click", () => { data.card = name; renderInfo(); });
+      return button;
+    }
+    function fillLane(id, cards, support = false) {
+      const lane = byId(id);
+      for (let index = 0; index < 5; index++) {
+        const slot = document.createElement("div");
+        slot.className = support ? "slot emptySupport" : "slot";
+        slot.id = `${id}-${index}`;
+        if (cards[index]) {
+          const [name, hp] = cards[index];
+          const card = createCard(name, hp);
+          slot.classList.remove("emptySupport");
+          slot.append(card);
+          if (!support) fieldCards.push(card);
+        }
+        lane.append(slot);
+      }
+    }
+    fillLane("ai-field", [["Gladiador Veloz", 1], ["Gladiador Impenetrável", 7], ["Cão de Caça Feroz", 4]]);
+    fillLane("you-field", [["Estudante Arcano", 2], ["O Protetor", 4], ["Cão de Caça Feroz", 4]]);
+    fillLane("ai-support", [], true);
+    fillLane("you-support", [], true);
+    byId("ai-leader").append(createCard("Katsu, o Vingador"));
+    byId("you-leader").append(createCard("Valbrak, O Mago Popular"));
+    const labels = { aiName: "Bruno", youName: "Ana", aiDeckTag: "Marcial", youDeckTag: "Arcana", aiHP: "18", youHP: "22", aiCA: "0", youCA: "0", aiDeckCount: "23", youDeckCount: "25", aiGraveCount: "6", youGraveCount: "5", aiBanCount: "0", youBanCount: "0", enemyHandCount: "5 cartas" };
+    for (const [id, value] of Object.entries(labels)) byId(id).textContent = value;
+    byId("enemyHandDock").querySelector(".handDockTitle").textContent = "Mão de Bruno";
+    byId("youHandDock").querySelector(".handDockTitle").textContent = "Mão de Ana · 4 cartas";
+    for (const [id, count] of [["aiHand", 5], ["youHand", 4]]) {
+      for (let i = 0; i < count; i++) {
+        const back = document.createElement("div");
+        back.className = "card handCard slotCard slotCardBack";
+        const image = document.createElement("img");
+        image.className = "slotCardImg";
+        image.src = "/ui/layout-background.ai.png";
+        image.alt = "Carta oculta";
+        back.append(image);
+        byId(id).append(back);
+      }
+    }
+    for (const [id, available] of [["ai-fragsDock", 4], ["you-fragsDock", 3]]) {
+      for (let i = 0; i < 6; i++) {
+        const fragment = document.createElement("div");
+        fragment.className = `fragToken ${i < available ? "on" : "spent"}`;
+        fragment.setAttribute("aria-label", i < available ? "Fragmento disponível" : "Fragmento gasto");
+        byId(id).append(fragment);
+      }
+    }
+    function renderInfo() {
+      const card = cardDef(data.card);
+      byId("infoCardImage").src = thumb(card.img);
+      byId("infoCardImage").alt = card.name;
+      byId("infoCardName").textContent = card.name;
+      byId("infoCardText").textContent = card.text;
+      byId("anaSummary").textContent = `${data.anaHp} Vida · 3 Fragmentos · mão 4`;
+      byId("brunoSummary").textContent = `${data.brunoHp} Vida · 4 Fragmentos · mão 5`;
+      byId("feedStatus").textContent = `${paused ? "Simulação pausada" : "Simulação em andamento"} · atualização #${data.seq} · turno ${data.turn}`;
+      byId("eventList").replaceChildren(...data.events.map(text => {
+        const item = document.createElement("li");
+        item.textContent = text;
+        return item;
+      }));
+    }
+    function renderState() {
+      byId("turn").textContent = String(data.turn);
+      byId("turnPhase").textContent = phaseNames[data.phase];
+      byId("turnSlot").textContent = data.currentPlayer;
+      byId("aiHP").textContent = String(data.brunoHp);
+      byId("youHP").textContent = String(data.anaHp);
+      for (const phase of document.querySelectorAll(".phaseItem")) phase.classList.toggle("active", phase.dataset.phase === data.phase);
+      fieldCards[5].classList.toggle("demo-attacker", data.phase === "COMBAT");
+      fieldCards[1].classList.toggle("demo-target", data.phase === "COMBAT");
+      renderInfo();
+    }
+    function setInfo(open) {
+      panel.hidden = !open;
+      shell.classList.toggle("info-open", open);
+      infoToggle.setAttribute("aria-expanded", String(open));
+      infoToggle.textContent = open ? "Voltar ao jogo" : "Informações";
+      if (!open && panel.contains(document.activeElement)) infoToggle.focus();
+    }
+    infoToggle.addEventListener("click", () => setInfo(panel.hidden));
+    byId("closeInfo").addEventListener("click", () => setInfo(false));
+    document.addEventListener("keydown", event => { if (event.key === "Escape" && !panel.hidden) setInfo(false); });
+    pauseToggle.addEventListener("click", () => {
+      paused = !paused;
+      pauseToggle.textContent = paused ? "Continuar demonstração" : "Pausar demonstração";
+      pauseToggle.setAttribute("aria-pressed", String(paused));
+      renderInfo();
+    });
+    // Opening information only changes visibility; the same board nodes and feed are retained.
+    setInterval(() => {
+      if (paused) return;
+      data.seq++;
+      const step = data.seq % 3;
+      data.phase = step === 1 ? "COMBAT" : step === 2 ? "END" : "PREP";
+      let text;
+      if (step === 1) {
+        data.card = "Cão de Caça Feroz";
+        text = "Ana declarou ataque: Cão de Caça Feroz → Gladiador Impenetrável.";
+      } else if (step === 2) {
+        data.card = "Gladiador Impenetrável";
+        text = "Combate ilustrativo resolvido. A simulação avançou com as informações abertas ou fechadas.";
+      } else {
+        data.turn++;
+        data.currentPlayer = data.currentPlayer === "Ana" ? "Bruno" : "Ana";
+        data.card = "Mãos Flamejantes";
+        text = `Turno ${data.turn}: preparação de ${data.currentPlayer}.`;
+      }
+      data.events.unshift(`#${data.seq} · ${text}`);
+      data.events.length = Math.min(6, data.events.length);
+      renderState();
+    }, 5000);
+    const stage = byId("boardStage");
+    const board = byId("board");
+    const wrap = arenaColumn.querySelector(".boardWrap");
+    const scaler = byId("boardScaler");
+    function fitBoard() {
+      const height = board.offsetHeight;
+      const scale = Math.max(0.05, Math.min(1, wrap.clientWidth / 1180, wrap.clientHeight / height));
+      stage.style.transform = `scale(${scale})`;
+      scaler.style.width = `${1180 * scale}px`;
+      scaler.style.height = `${height * scale}px`;
+    }
+    new ResizeObserver(fitBoard).observe(wrap);
+    renderState();
+    fitBoard();
+  </script>
+  <script>
+    window.addEventListener("error", event => {
+      const notice = document.getElementById("loadError");
+      notice.hidden = false;
+      notice.textContent = `Falha na demonstração: ${event.message}`;
+    });
+    window.addEventListener("unhandledrejection", event => {
+      const notice = document.getElementById("loadError");
+      notice.hidden = false;
+      notice.textContent = `Falha na demonstração: ${event.reason?.message || event.reason}`;
+    });
+  </script>
+</body>
+</html>

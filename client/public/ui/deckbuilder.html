@@ -1983,7 +1983,8 @@
   </div>
 
   <script src="../cards/cartas.js?v=2026-05-17-2"></script>
-  <script src="./deckShared.js?v=2026-11-25-1"></script>
+  <script src="./deckShared.js?v=2026-11-25-2"></script>
+  <script src="./deckCode.js?v=2026-11-25-1"></script>
   <script src="./deckCharts.js?v=2026-11-25-1"></script>
   <script src="./presetDeckCatalog.js"></script>
   <script>
@@ -3410,16 +3411,10 @@
 
     function decodeDeck(code) {
       try {
-        if (!code.startsWith('MTG:')) throw new Error('Invalid');
-        const data = JSON.parse(atob(code.slice(4)));
-        return {
-          leaderName: data.leader || '',
-          leaderKey: data.leaderKey || '',
-          cards: data.cards || [],
-          fragImg: data.fragImg || null,
-          deckName: data.deckName || ''
-        };
-      } catch {
+        return window.MytragorDeckShared.decodeDeck(code);
+      } catch (error) {
+        console.warn('Falha ao importar código de baralho', error);
+        alert(error.message || 'Código inválido.');
         return null;
       }
     }
@@ -3480,7 +3475,7 @@
       const code = (importCodeInput.value || '').trim();
       if (!code) return alert('Cole um código válido.');
       const data = decodeDeck(code);
-      if (!data) return alert('Código inválido.');
+      if (!data) return;
       importCodeInput.value = '';
       applyImportedDeck(data);
     };
@@ -3490,7 +3485,7 @@
       if (!Number.isInteger(selectedIndex) || selectedIndex < 0) return alert('Escolha um baralho pronto.');
       const preset = PRESET_DECKS[selectedIndex];
       const data = decodeDeck((preset && preset.code) || '');
-      if (!data) return alert('Código do baralho pronto está inválido.');
+      if (!data) return;
       applyImportedDeck(data, { sourceLabel: preset.label || 'baralho pronto' });
     };
 

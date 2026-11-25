@@ -5,6 +5,7 @@
 	"scripts": {
 		"smoke:usage-live": "node scripts/usage-live-smoke.mjs",
 		"smoke:deck-insights": "node scripts/deck-insights-smoke.mjs",
+		"smoke:deck-codes": "node scripts/deck-code-smoke.mjs",
 		"dev": "vite",
 		"dev:test": "vite --mode test",
 		"assets:thumbs": "node scripts/build-thumbnails.mjs",

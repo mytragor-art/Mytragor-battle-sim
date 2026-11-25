@@ -77,6 +77,17 @@ segue a curva base ímpar (1, 3, 5, 7, 9, 10); quem joga depois, a par (2, 4, 6,
 O aviso continua visível depois de confirmar a mão, até o fim do mulligan, inclusive ao reconectar.
 Validação dessas interfaces: `npm.cmd --prefix client run smoke:deck-insights`.
 
+**Copiar código** exporta o formato compacto `MTG2:`, com identificadores permanentes de cartas,
+texto UTF-8 e uma soma de verificação para detectar cópias incompletas ou alteradas. Escolhido,
+ordem e quantidade das cartas, nome do baralho e fragmento visual são preservados. A importação
+continua aceitando os códigos antigos `MTG:` e os baralhos prontos existentes, sem cadastro ou
+consulta ao servidor. Clientes antigos precisam ser atualizados para importar `MTG2:`.
+Em `client/public/ui/deckCode.js`, os índices de `CARD_NAMES` e `FRAGMENT_IMAGES` são permanentes:
+apenas acrescente entradas ao final, sem reordenar, remover ou reutilizar índices. Renomeações
+de cartas precisam manter o nome antigo em `aliases`. Cartas novas ainda sem índice são exportadas
+por nome. Validação de compatibilidade, integridade e redução de tamanho:
+`npm.cmd --prefix client run smoke:deck-codes`.
+
 ```bash
 cd client
 npm install
@@ -201,6 +212,14 @@ Escolhas da mão, deck e cemitério continuam no modal, mesmo quando existe uma 
 Isso inclui buscas, descartes, Orbe de Absorção e a decisão de topo do Livro Arcano Instável;
 confirmações de ativação de truques também permanecem no modal.
 Efeitos de entrada reavaliam os alvos quando a atualização do campo chega, sem reiniciar o prazo da escolha.
+
+Espionagem Sorrateira pede confirmação sem mostrar cartas inimigas. Cancelar nessa etapa preserva
+a magia e os Fragmentos. Confirmar gasta ambos antes de revelar a mão; depois da revelação não há
+cancelamento ou devolução. O descarte é obrigatório se houver carta elegível. Sem cartas elegíveis,
+o jogador pode concluir a visualização, mas a magia continua gasta. Respostas inválidas após revelar
+são notificadas e resolvem a primeira opção elegível, sem permitir reutilizar a magia.
+Teste dessa transação: `npm.cmd --prefix server run build` e
+`node client/scripts/activation-engine-smoke.mjs`.
 
 Testes de apresentação: `npm.cmd --prefix client run smoke:field-layout` e
 `npm.cmd --prefix client run smoke:hand-layout`.

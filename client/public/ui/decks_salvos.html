@@ -722,7 +722,8 @@
 	</div>
 
 	<script src="../cards/cartas.js?v=2026-05-17-2"></script>
-	<script src="./deckShared.js?v=2026-11-25-1"></script>
+	<script src="./deckShared.js?v=2026-11-25-2"></script>
+	<script src="./deckCode.js?v=2026-11-25-1"></script>
 	<script src="./deckCharts.js?v=2026-11-25-1"></script>
 	<script src="../mobile.js"></script>
 	<script>
@@ -1027,10 +1028,16 @@ function renderDeckDetail(deck) {
 			if (navigator.clipboard) navigator.clipboard.writeText((deck.cards || []).join('\n'));
 			alert('Lista de cartas copiada para a área de transferência.');
 		}));
-		actions.appendChild(createActionButton('Copiar código', 'isMuted', () => {
-			const deckCode = encodeDeck(deck);
-			if (navigator.clipboard) navigator.clipboard.writeText(deckCode);
-			alert('Código do baralho copiado! Cole no montador para importar.');
+		actions.appendChild(createActionButton('Copiar código', 'isMuted', async () => {
+			try {
+				const deckCode = encodeDeck(deck);
+				if (!navigator.clipboard) throw new Error('Área de transferência indisponível neste navegador.');
+				await navigator.clipboard.writeText(deckCode);
+				alert('Código compacto do baralho copiado! Cole no montador para importar.');
+			} catch (error) {
+				console.warn('Falha ao copiar código de baralho', error);
+				alert(error.message || 'Não foi possível copiar o código do baralho.');
+			}
 		}));
 		actions.appendChild(createActionButton('Excluir', 'isDanger', async () => {
 			if (!confirm('Excluir este baralho salvo?')) return;

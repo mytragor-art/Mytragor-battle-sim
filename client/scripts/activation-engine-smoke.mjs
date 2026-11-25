@@ -80,6 +80,85 @@ for (const slot of ['p1', 'p2']) {
 console.log('Spell transactions: both slots, pending targets, cancellation, nested cancellation and exactly-once resolution passed.');
 
 for (const slot of ['p1', 'p2']) {
+  const spell = 'Espionagem Sorrateira';
+  const eligible = 'Mãos Flamejantes';
+  const protectedCard = 'Cão de Caça Feroz';
+  const spent = test => {
+    assert.equal(test.state.game[slot].fragments, 2);
+    assert.deepEqual(Array.from(test.state.game[slot].hand), []);
+    assert.deepEqual(Array.from(test.state.game[slot].grave), [spell]);
+    assert.equal(test.events.filter(event => event.name === 'card_played').length, 1);
+  };
+  const cancel = fixture(spell, slot);
+  cancel.state.game[cancel.enemy].hand.push(eligible, protectedCard);
+  cancel.run();
+  const confirmation = cancel.choices.shift();
+  assert.equal(confirmation.payload.choiceKind, 'activation');
+  assert.ok(confirmation.payload.options.every(option => !option.cardId && !option.lane),
+    'Confirmation must not reveal any opponent card');
+  untouched(cancel);
+  confirmation.resolve(null);
+  untouched(cancel);
+  assert.equal(cancel.choices.length, 0);
+  assert.deepEqual(Array.from(cancel.state.game[cancel.enemy].hand), [eligible, protectedCard]);
+
+  for (const answer of ['espiao-0', null, 'forged-option', 'espiao-1', 'espiao-0|espiao-0']) {
+    const test = fixture(spell, slot);
+    test.state.game[test.enemy].hand.push(eligible, protectedCard);
+    const ask = (owner, payload, resolve) => {
+      if (payload.commitBeforeReveal) spent(test);
+      test.ask(owner, payload, resolve);
+    };
+    playCard(test.state, slot, spell, undefined, undefined, test.broadcast, test.summoned, test.triggered, ask);
+    test.choices.shift().resolve('espiao-reveal');
+    const reveal = test.choices.shift();
+    assert.equal(reveal.payload.allowCancel, false);
+    assert.equal(reveal.payload.options.length, 2);
+    assert.equal(reveal.payload.options[1].disabled, true);
+    spent(test);
+    reveal.resolve(answer);
+    spent(test);
+    assert.deepEqual(Array.from(test.state.game[test.enemy].hand), [protectedCard]);
+    assert.deepEqual(Array.from(test.state.game[test.enemy].grave), [eligible]);
+    if (answer !== 'espiao-0') assert.ok(test.events.some(event => event.name === 'error'));
+    reveal.resolve('espiao-0');
+    test.run();
+    spent(test);
+    assert.equal(test.choices.length, 0, 'A spent spell cannot be replayed');
+    assert.equal(test.state.game[test.enemy].grave.length, 1);
+  }
+
+  const noEligible = fixture(spell, slot);
+  noEligible.state.game[noEligible.enemy].hand.push(protectedCard);
+  noEligible.run();
+  noEligible.choices.shift().resolve('espiao-reveal');
+  const reveal = noEligible.choices.shift();
+  assert.deepEqual(reveal.payload.options.filter(option => !option.disabled).map(option => option.id), ['espiao-done']);
+  spent(noEligible);
+  reveal.resolve('espiao-done');
+  spent(noEligible);
+  assert.deepEqual(Array.from(noEligible.state.game[noEligible.enemy].hand), [protectedCard]);
+  assert.equal(noEligible.state.game[noEligible.enemy].grave.length, 0);
+
+  const emptyHand = fixture(spell, slot);
+  emptyHand.run();
+  spent(emptyHand);
+  assert.equal(emptyHand.choices.length, 0);
+
+  const immediate = fixture(spell, slot);
+  immediate.state.game[immediate.enemy].hand.push(eligible);
+  playCard(immediate.state, slot, spell, undefined, undefined, immediate.broadcast, immediate.summoned, immediate.triggered,
+    (_owner, payload, resolve) => {
+      if (payload.commitBeforeReveal) spent(immediate);
+      resolve(payload.options.find(option => !option.disabled).id);
+    });
+  spent(immediate);
+  assert.equal(immediate.state.game[immediate.enemy].hand.length, 0);
+  assert.deepEqual(Array.from(immediate.state.game[immediate.enemy].grave), [eligible]);
+}
+console.log('Espionagem: private confirmation, payment before reveal, mandatory discard, invalid/cancelled replies, no eligible cards and no replay passed for both slots.');
+
+for (const slot of ['p1', 'p2']) {
   const test = fixture('Mãos Flamejantes', slot);
   const source = 'Aranhas Negras, Agiota';
   test.state.game[slot].field[0] = source;

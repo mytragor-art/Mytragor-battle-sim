@@ -285,19 +285,11 @@
 	}
 
 	function encodeDeck(deck) {
-		try {
-			const deckData = {
-				leader: deck.leaderName || deck.leader || "",
-				leaderKey: deck.leaderKey || "",
-				cards: deck.cards || [],
-				fragImg: deck.fragImg || null,
-				deckName: deck.deckName || ""
-			};
-			return `MTG:${btoa(JSON.stringify(deckData))}`;
-		} catch (error) {
-			console.warn("encodeDeck failed", error);
-			return "";
-		}
+		return global.MytragorDeckCode.encodeDeck(deck);
+	}
+
+	function decodeDeck(code) {
+		return global.MytragorDeckCode.decodeDeck(code);
 	}
 
 	async function getSavedDecks() {
@@ -331,6 +323,7 @@
 		DECK_EDIT_DRAFT_KEY,
 		attachGridThumb,
 		deleteDeckFromFirestoreLocal,
+		decodeDeck,
 		encodeDeck,
 		getCardDef,
 		getFragmentCurve,
