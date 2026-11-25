@@ -1883,7 +1883,7 @@
         <div id="deckList" class="deck-grid"></div>
 
         <div style="margin-top:8px;border-top:1px solid rgba(255,255,255,.08);padding-top:8px;display:flex;gap:6px;">
-          <input id="importCodeInput" type="text" placeholder="Colar código do baralho..." style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.25);color:var(--txt);font-size:12px;">
+          <input id="importCodeInput" type="text" placeholder="Colar código ou link do baralho..." style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.25);color:var(--txt);font-size:12px;">
           <button id="btnImportDeck" class="btn">Importar baralho</button>
         </div>
         <div style="margin-top:6px;display:flex;gap:6px;align-items:center;">
@@ -3421,6 +3421,12 @@
 
     function applyImportedDeck(data, options = {}) {
       if (!data) return false;
+      const importedCards = (data.cards || []).map(name => BASE_CARD_POOL.find(card => matchesCardName(card, name)));
+      if (importedCards.some(card => !card)) {
+        console.warn('Código contém cartas não jogáveis', data.cards);
+        alert('O código contém cartas que não podem ser usadas no baralho. Nenhuma carta foi importada.');
+        return false;
+      }
 
       deck = [];
       chosenLeader = null;
@@ -3437,10 +3443,7 @@
         if (leader) chosenLeader = leader;
       }
 
-      (data.cards || []).forEach(name => {
-        const card = BASE_CARD_POOL.find(c => matchesCardName(c, name));
-        if (card && deck.length < 40) deck.push(card);
-      });
+      deck = importedCards;
 
       if (data.deckName) deckNameInput.value = data.deckName;
 
@@ -3497,9 +3500,14 @@
     populatePresetDecks();
     refreshAccessoriesButton();
 
-    editSession = readEditDraft();
+    const linkedDeckCode = new URLSearchParams(window.location.search).get('lista');
+    editSession = linkedDeckCode == null ? readEditDraft() : null;
     if (editSession && editSession.deck) {
       applyLoadedDeck(editSession.deck);
+    }
+    if (linkedDeckCode != null) {
+      const linkedDeck = decodeDeck(linkedDeckCode);
+      if (linkedDeck) applyImportedDeck(linkedDeck, { sourceLabel: 'link' });
     }
 
     function setupFilters() {

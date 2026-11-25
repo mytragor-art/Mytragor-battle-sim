@@ -88,6 +88,12 @@ de cartas precisam manter o nome antigo em `aliases`. Cartas novas ainda sem ín
 por nome. Validação de compatibilidade, integridade e redução de tamanho:
 `npm.cmd --prefix client run smoke:deck-codes`.
 
+**Copiar link** gera `https://seu-dominio/ui/deckbuilder.html?lista=CODIGO`, codificando o parâmetro
+para URL. Abrir esse endereço importa automaticamente o baralho no montador, sem salvá-lo ou
+sobrescrever um baralho existente; o jogador revisa e salva quando desejar. O parâmetro `lista`
+tem prioridade sobre `edit=1`, sem apagar o rascunho de edição anterior. O campo de importação
+também aceita o link completo. Links com códigos antigos `MTG:` continuam funcionando.
+
 ```bash
 cd client
 npm install

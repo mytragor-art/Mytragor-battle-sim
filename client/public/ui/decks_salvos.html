@@ -734,6 +734,7 @@ const {
 	getCardImg,
 	getDeckKey,
 	getDeckName,
+	getDeckShareUrl,
 	getGridCardImg,
 	getLeaderName,
 	getSavedDecks,
@@ -1037,6 +1038,17 @@ function renderDeckDetail(deck) {
 			} catch (error) {
 				console.warn('Falha ao copiar código de baralho', error);
 				alert(error.message || 'Não foi possível copiar o código do baralho.');
+			}
+		}));
+		actions.appendChild(createActionButton('Copiar link', 'isMuted', async () => {
+			try {
+				const link = getDeckShareUrl(deck);
+				if (!navigator.clipboard) throw new Error('Área de transferência indisponível neste navegador.');
+				await navigator.clipboard.writeText(link);
+				alert('Link do baralho copiado! Ao abrir, o montador importa a lista automaticamente.');
+			} catch (error) {
+				console.warn('Falha ao copiar link de baralho', error);
+				alert(error.message || 'Não foi possível copiar o link do baralho.');
 			}
 		}));
 		actions.appendChild(createActionButton('Excluir', 'isDanger', async () => {

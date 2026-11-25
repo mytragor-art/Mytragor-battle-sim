@@ -112,7 +112,12 @@
 
 	function decodeDeck(input) {
 		if (typeof input !== "string") throw new Error("Cole um código de baralho válido.");
-		const code = input.replace(/\s+/g, "");
+		let value = input.trim();
+		if (/^https?:\/\//i.test(value)) {
+			value = new URL(value).searchParams.get("lista");
+			if (value == null) throw new Error("Este link não contém o parâmetro lista.");
+		}
+		const code = value.replace(/\s+/g, "");
 		if (code.length > 17000) throw new Error("Código de baralho grande demais.");
 		if (code.startsWith("MTG:")) {
 			return normalizeData(JSON.parse(atob(code.slice(4))));

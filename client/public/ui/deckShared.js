@@ -292,6 +292,12 @@
 		return global.MytragorDeckCode.decodeDeck(code);
 	}
 
+	function getDeckShareUrl(deck) {
+		const url = new URL("deckbuilder.html", global.location.href);
+		url.searchParams.set("lista", encodeDeck(deck));
+		return url.href;
+	}
+
 	async function getSavedDecks() {
 		let remote = [];
 		try {
@@ -326,6 +332,7 @@
 		decodeDeck,
 		encodeDeck,
 		getCardDef,
+		getDeckShareUrl,
 		getFragmentCurve,
 		getDeckPower,
 		getCardImg,
