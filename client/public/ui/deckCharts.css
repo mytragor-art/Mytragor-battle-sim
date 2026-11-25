@@ -1,0 +1,67 @@
+.deckCharts {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	min-width: 0;
+}
+
+.fragmentCurve {
+	margin: 0;
+	padding: 12px;
+	border: 1px solid #ffffff20;
+	border-radius: 6px;
+	background: #121419;
+	min-width: 0;
+}
+
+.fragmentCurveHeader {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 4px 10px;
+}
+
+.fragmentCurve .deckChartTitle {
+	margin: 0;
+	color: #f3ead7;
+	font: 600 14px/1.3 "Source Sans 3", sans-serif;
+}
+
+.fragmentCurveAverage { color: #b4b7c1; font-size: 11px; white-space: nowrap; }
+.fragmentCurveAverage strong { color: #e0bf79; font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums; }
+.fragmentCurveBars { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; list-style: none; margin: 8px 0 0; padding: 0; }
+.fragmentCurveBin { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; font-size: 11px; }
+.fragmentCurveTrack { height: 54px; width: 100%; display: flex; align-items: end; border-bottom: 1px solid #ffffff30; background: repeating-linear-gradient(to top, transparent 0, transparent 17px, #ffffff08 17px, #ffffff08 18px); }
+.fragmentCurveFill { width: 100%; height: var(--curve-height); background: linear-gradient(to top, #9e7738, #e0bf79); border-radius: 3px 3px 0 0; }
+.fragmentCurveBin:hover .fragmentCurveFill { background: #f0d398; }
+.fragmentCurveCount { color: #f3ead7; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fragmentCurveCost { color: #b4b7c1; font-weight: 600; }
+.fragmentCurveNote { margin: 8px 0 0; color: #b4b7c1; font-size: 11px; line-height: 1.4; }
+.fragmentCurveWarning { color: #ffcb93; }
+
+.powerChartPlot { margin-top: 8px; }
+.powerChartHalf { display: grid; grid-template-columns: minmax(0, 1fr) 32px; align-items: center; gap: 8px; height: 43px; }
+.powerChartHalf--attack { border-bottom: 1px solid #e7e8eb80; }
+.powerChartHalf--resistance { border-top: 1px solid #e7e8eb80; }
+.powerChartLabel { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 6px; font-size: 12px; }
+.powerChartLabel strong { font-size: 18px; font-variant-numeric: tabular-nums; line-height: 1; }
+.powerChartHalf--attack .powerChartLabel { color: #f4ac83; }
+.powerChartHalf--resistance .powerChartLabel { color: #8bd5ef; }
+.powerChartTrack { height: 100%; display: flex; }
+.powerChartHalf--attack .powerChartTrack { align-items: end; }
+.powerChartFill { width: 100%; height: var(--power-height); }
+.powerChartHalf--attack .powerChartFill { background: linear-gradient(to top, #b95d34, #f4ac83); border-radius: 3px 3px 0 0; }
+.powerChartHalf--resistance .powerChartFill { background: linear-gradient(to bottom, #4a9dba, #8bd5ef); border-radius: 0 0 3px 3px; }
+
+.deckBuilder .deckCharts { gap: 8px; margin-bottom: 8px; }
+.deckBuilder .deckCharts .fragmentCurve { padding: 8px; }
+.deckBuilder .deckCharts .fragmentCurveNote { font-size: 10px; }
+.deckBuilder .deckCharts .deckChartTitle { font-size: 13px; }
+
+@media (max-width: 380px) {
+	.deckCharts { gap: 6px; }
+	.fragmentCurve { padding: 8px; }
+	.fragmentCurveBars { gap: 3px; }
+	.powerChartHalf { grid-template-columns: minmax(0, 1fr) 24px; gap: 5px; }
+}

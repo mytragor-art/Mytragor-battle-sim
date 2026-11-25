@@ -1583,6 +1583,7 @@
       }
 
       .deck-panel.mobileDeckDrawer .deck-grid {
+        flex: none;
         max-height: 46dvh;
       }
 
@@ -1780,7 +1781,7 @@
       body.deckBuilder .board { grid-template-rows: minmax(0, 1fr); }
       body.deckBuilder .deck-panel {
         display: grid;
-        grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+        grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
         align-content: stretch;
       }
       body.deckBuilder .deck-header { flex-direction: column; gap: 6px; }
@@ -1808,6 +1809,7 @@
       body.deckBuilder #deckList .deck-card { transition: none; }
     }
   </style>
+  <link rel="stylesheet" href="./deckCharts.css?v=2026-11-25-1">
 </head>
 <body class="deckBuilder">
   <button id="btnBackMenu" class="btn" onclick="location.href='../../index.html'">Voltar ao menu</button>
@@ -1854,6 +1856,30 @@
           <div id="deckMeta" role="status" aria-live="polite" style="font-size:12px;color:var(--muted);">Escolha um líder · Faltam 40 cartas</div>
         </div>
 
+        <div class="deckCharts">
+          <figure class="fragmentCurve" aria-labelledby="fragmentCurveTitle">
+            <div class="fragmentCurveHeader">
+              <h2 id="fragmentCurveTitle" class="deckChartTitle">Curva de Fragmentos</h2>
+              <div class="fragmentCurveAverage">Média <strong id="fragmentCurveAverage">—</strong></div>
+            </div>
+            <ol id="fragmentCurveBars" class="fragmentCurveBars" aria-label="Quantidade de cartas por custo em Fragmentos"></ol>
+            <figcaption id="fragmentCurveNote" class="fragmentCurveNote"></figcaption>
+          </figure>
+          <figure class="fragmentCurve" aria-labelledby="powerChartTitle">
+            <h2 id="powerChartTitle" class="deckChartTitle">Gráfico de Poder</h2>
+            <div id="powerChartPlot" class="powerChartPlot" role="img">
+              <div class="powerChartHalf powerChartHalf--attack" aria-hidden="true">
+                <div class="powerChartLabel"><span>Ataque ↑</span><strong id="powerAttackTotal">0</strong></div>
+                <div class="powerChartTrack"><div id="powerAttackFill" class="powerChartFill"></div></div>
+              </div>
+              <div class="powerChartHalf powerChartHalf--resistance" aria-hidden="true">
+                <div class="powerChartLabel"><span>Resistência ↓</span><strong id="powerResistanceTotal">0</strong></div>
+                <div class="powerChartTrack"><div id="powerResistanceFill" class="powerChartFill"></div></div>
+              </div>
+            </div>
+            <figcaption id="powerChartNote" class="fragmentCurveNote"></figcaption>
+          </figure>
+        </div>
         <div id="deckList" class="deck-grid"></div>
 
         <div style="margin-top:8px;border-top:1px solid rgba(255,255,255,.08);padding-top:8px;display:flex;gap:6px;">
@@ -1957,7 +1983,8 @@
   </div>
 
   <script src="../cards/cartas.js?v=2026-05-17-2"></script>
-  <script src="./deckShared.js?v=2026-11-16-1"></script>
+  <script src="./deckShared.js?v=2026-11-25-1"></script>
+  <script src="./deckCharts.js?v=2026-11-25-1"></script>
   <script src="./presetDeckCatalog.js"></script>
   <script>
     const { CARD_BACK_IMAGE, attachGridThumb, matchesCardName, resolveImg } = window.MytragorDeckShared;
@@ -2905,6 +2932,7 @@
     deckGridObserver.observe(deckList);
 
     function renderDeck() {
+      window.MytragorDeckCharts.render(deck.map(card => card.name));
       deckList.innerHTML = '';
       const sortedDeck = [...deck].sort((a, b) => String(a.name).localeCompare(String(b.name), 'pt'));
       const groups = new Map();

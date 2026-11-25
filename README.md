@@ -67,6 +67,10 @@ Sem `CORS_ORIGIN`, o servidor aceita qualquer origem. Para produção, defina ex
 Em **Baralhos Salvos**, a Curva de Fragmentos agrupa as cartas pelo custo impresso (0 a 6 e 7+),
 contando todas as cópias. O custo médio usa os valores reais, inclusive acima de 7; Escolhidos e
 fragmentos visuais não entram no cálculo. Cartas não reconhecidas são indicadas fora do cálculo.
+O **Gráfico de Poder** compara os totais de Ataque (acima do eixo) e Resistência (abaixo),
+na mesma escala, somando os atributos base dos Aliados e suas cópias. Escolhido, bônus de
+equipamentos e efeitos condicionais não entram nessa soma. Os dois gráficos também aparecem
+no montador e atualizam ao adicionar, remover, limpar, importar ou aplicar um baralho pronto.
 
 Durante o mulligan, um aviso persistente mostra a ordem definida pela iniciativa: quem joga primeiro
 segue a curva base ímpar (1, 3, 5, 7, 9, 10); quem joga depois, a par (2, 4, 6, 8, 10).

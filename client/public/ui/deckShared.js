@@ -257,6 +257,28 @@
 		return { counts, total, average: total ? totalCost / total : null, unavailable };
 	}
 
+	function getDeckPower(cardNames) {
+		let attack = 0;
+		let resistance = 0;
+		let total = 0;
+		const unavailable = [];
+		for (const name of cardNames) {
+			const card = getCardDef(name);
+			if (card && card.kind !== "ally") continue;
+			const atk = card && (card.damage ?? card.atkBonus);
+			const res = card && card.ac;
+			if (typeof atk !== "number" || !Number.isFinite(atk) || atk < 0
+				|| typeof res !== "number" || !Number.isFinite(res) || res < 0) {
+				unavailable.push(name);
+				continue;
+			}
+			attack += atk;
+			resistance += res;
+			total += 1;
+		}
+		return { attack, resistance, total, unavailable };
+	}
+
 	function getGridCardImg(cardName) {
 		const def = getCardDef(cardName);
 		return resolveThumbImg(def && def.img ? def.img : CARD_BACK_IMAGE);
@@ -312,6 +334,7 @@
 		encodeDeck,
 		getCardDef,
 		getFragmentCurve,
+		getDeckPower,
 		getCardImg,
 		getDeckKey,
 		getDeckName,

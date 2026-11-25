@@ -35,6 +35,7 @@ const warnings = [];
 const context = vm.createContext({ window: {}, document, console: { warn: (...args) => warnings.push(args) } });
 vm.runInContext(await readFile(new URL('../public/cards/cartas.js', import.meta.url), 'utf8'), context);
 vm.runInContext(await readFile(new URL('../public/ui/deckShared.js', import.meta.url), 'utf8'), context);
+vm.runInContext(await readFile(new URL('../public/ui/deckCharts.js', import.meta.url), 'utf8'), context);
 const shared = context.window.MytragorDeckShared;
 const catalog = context.window.CARD_DEFS;
 const zero = catalog.find(card => card.cost === 0);
@@ -63,10 +64,10 @@ assert.equal(invalid.unavailable.length, 3, 'Unknown costs must not become free 
 const html = await readFile(new URL('../public/ui/decks_salvos.html', import.meta.url), 'utf8');
 const inline = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]).join('\n');
 const parsed = ts.createSourceFile('saved.js', inline, ts.ScriptTarget.Latest, true);
-const renderer = parsed.statements.find(node => ts.isFunctionDeclaration(node) && node.name.text === 'renderFragmentCurve');
-vm.runInContext(`const getFragmentCurve = window.MytragorDeckShared.getFragmentCurve;\n${renderer.getText(parsed)}`, context);
-context.deck = deck;
-vm.runInContext('renderFragmentCurve(deck)', context);
+const savedRenderer = parsed.statements.find(node => ts.isFunctionDeclaration(node) && node.name.text === 'renderDeckDetail');
+assert.ok(savedRenderer.getText(parsed).includes('window.MytragorDeckCharts.render(deck.cards || [])'));
+const charts = context.window.MytragorDeckCharts;
+charts.renderFragmentCurve(deck.cards);
 const bars = document.getElementById('fragmentCurveBars');
 assert.equal(bars.children.length, 8);
 assert.ok(bars.children[7].attributes.get('aria-label').includes('7 ou mais'));
@@ -74,14 +75,59 @@ assert.equal(bars.children[0].children[1].children[0].style['--curve-height'],
   `${curve.counts[0] / Math.max(...curve.counts) * 100}%`);
 assert.equal(document.getElementById('fragmentCurveAverage').textContent,
   curve.average.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
-vm.runInContext("renderFragmentCurve({ cards: ['Carta desconhecida'] })", context);
+charts.renderFragmentCurve(['Carta desconhecida']);
 assert.equal(bars.children.length, 8, 'Switching decks replaces the old graph');
 assert.ok(document.getElementById('fragmentCurveNote').textContent.includes('fora do cálculo'));
 assert.equal(warnings.length, 1);
-vm.runInContext('renderFragmentCurve({ cards: [] })', context);
+charts.renderFragmentCurve([]);
 assert.equal(document.getElementById('fragmentCurveAverage').textContent, '—');
 assert.equal(document.getElementById('fragmentCurveNote').classList.contains('fragmentCurveWarning'), false);
 assert.ok(bars.children.every(bin => bin.children[1].children[0].style['--curve-height'] === '0%'));
+
+catalog.push(
+  { name: 'Aliado base', aliases: ['Nome antigo'], kind: 'ally', cost: 2, damage: 3, ac: 2 },
+  { name: 'Ataque zero', kind: 'ally', cost: 0, damage: 0, atkBonus: 99, ac: 0 },
+  { name: 'Ataque alternativo', kind: 'ally', cost: 1, atkBonus: 1, ac: 4 },
+  { name: 'Equipamento com bônus', kind: 'equip', cost: 1, atkBonus: 50, acBonus: 50 },
+  { name: 'Atributos inválidos', kind: 'ally', damage: -1, ac: NaN }
+);
+const powerNames = ['Aliado base', 'Nome antigo', 'Ataque zero', 'Ataque alternativo', 'Equipamento com bônus', leader.name];
+const power = shared.getDeckPower(powerNames);
+assert.equal(power.attack, 7, 'Count duplicates and aliases; damage=0 must not fall through to atkBonus');
+assert.equal(power.resistance, 8, 'Use base ac, excluding equipment bonuses and the leader');
+assert.equal(power.total, 4);
+assert.equal(power.unavailable.length, 0);
+assert.equal(shared.getDeckPower(['Atributos inválidos', 'Carta desconhecida']).unavailable.length, 2);
+charts.render(powerNames);
+assert.equal(document.getElementById('powerAttackTotal').textContent, '7');
+assert.equal(document.getElementById('powerResistanceTotal').textContent, '8');
+assert.equal(document.getElementById('powerAttackFill').style['--power-height'], '87.5%');
+assert.equal(document.getElementById('powerResistanceFill').style['--power-height'], '100%');
+assert.ok(document.getElementById('powerChartPlot').attributes.get('aria-label').includes('abaixo do eixo'));
+assert.ok(document.getElementById('powerChartNote').textContent.includes('4 Aliados'));
+assert.ok(document.getElementById('fragmentCurveNote').textContent.includes('5 cartas'));
+charts.renderPowerChart(['Atributos inválidos']);
+assert.ok(document.getElementById('powerChartNote').classList.contains('fragmentCurveWarning'));
+charts.render([]);
+assert.equal(document.getElementById('powerAttackTotal').textContent, '0');
+assert.equal(document.getElementById('powerResistanceTotal').textContent, '0');
+assert.equal(document.getElementById('powerAttackFill').style['--power-height'], '0%');
+assert.equal(document.getElementById('powerResistanceFill').style['--power-height'], '0%');
+assert.equal(document.getElementById('powerChartNote').classList.contains('fragmentCurveWarning'), false);
+
+const builderHtml = await readFile(new URL('../public/ui/deckbuilder.html', import.meta.url), 'utf8');
+const builderInline = [...builderHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]).join('\n');
+const builder = ts.createSourceFile('builder.js', builderInline, ts.ScriptTarget.Latest, true);
+const builderRender = builder.statements.find(node => ts.isFunctionDeclaration(node) && node.name.text === 'renderDeck');
+assert.ok(builderRender.getText(builder).includes('window.MytragorDeckCharts.render(deck.map(card => card.name))'),
+  'Every deck mutation updates both charts through the existing render path');
+for (const markup of [html, builderHtml]) {
+  for (const id of ['fragmentCurveBars', 'powerAttackFill', 'powerResistanceFill', 'powerChartPlot']) {
+    assert.equal(markup.split(`id="${id}"`).length - 1, 1, `Exactly one ${id} per page`);
+  }
+  assert.ok(markup.includes('powerChartHalf--attack') && markup.includes('powerChartHalf--resistance'));
+  assert.ok(markup.includes('deckCharts.js?v=2026-11-25-1'));
+}
 
 for (const extension of ['ts', 'js']) {
   const source = await readFile(new URL(`../src/pages/game.${extension}`, import.meta.url), 'utf8');
@@ -135,4 +181,4 @@ for (const extension of ['ts', 'js']) {
   api.sync({ game: { phase: 'MULLIGAN', starterSlot: 'p1' } }, []);
   assert.equal(notice.hidden, true, 'Spectators never see a personal mulligan');
 }
-console.log('Deck insights: weighted curve, aliases, 7+, invalid/empty decks, accessible chart updates and JS/TS mulligan parity for both slots passed.');
+console.log('Deck insights: curve, total power, duplicates, aliases, zero/missing stats, shared live charts and JS/TS mulligan parity passed.');

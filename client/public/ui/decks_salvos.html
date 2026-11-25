@@ -632,28 +632,15 @@
 	.savedDecks .emptyStateBox{ padding:0; border:0; border-radius:0; background:none; }
 	.savedDecks .emptyStateBox .btn{ margin-top:18px; }
 	.savedDecks :focus-visible{ outline:2px solid #f0d398; outline-offset:3px; }
-	.savedDecks .detailHeaderShell{ display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,340px); gap:20px; align-items:start; }
-	.fragmentCurve{ margin:0; padding:12px 14px; border:1px solid var(--line); border-radius:6px; background:#121419; min-width:0; }
-	.fragmentCurveHeader{ display:flex; justify-content:space-between; align-items:start; gap:12px; }
-	.fragmentCurve h2{ margin:0; color:#f3ead7; font-size:15px; line-height:1.3; }
-	.fragmentCurveAverage{ color:var(--muted); font-size:12px; white-space:nowrap; }
-	.fragmentCurveAverage strong{ color:var(--gold); font-size:20px; line-height:1; font-variant-numeric:tabular-nums; }
-	.fragmentCurveBars{ display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:7px; list-style:none; margin:10px 0 0; padding:0; }
-	.fragmentCurveBin{ display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; font-size:12px; }
-	.fragmentCurveTrack{ height:66px; width:100%; display:flex; align-items:end; border-bottom:1px solid #ffffff30; background:repeating-linear-gradient(to top,transparent 0,transparent 21px,#ffffff08 21px,#ffffff08 22px); }
-	.fragmentCurveFill{ width:100%; height:var(--curve-height); background:linear-gradient(to top,#9e7738,#e0bf79); border-radius:3px 3px 0 0; }
-	.fragmentCurveBin:hover .fragmentCurveFill{ background:#f0d398; }
-	.fragmentCurveCount{ color:#f3ead7; font-weight:700; font-variant-numeric:tabular-nums; }
-	.fragmentCurveCost{ color:var(--muted); font-weight:600; }
-	.fragmentCurveNote{ margin:8px 0 0; color:var(--muted); font-size:11px; line-height:1.4; }
-	.fragmentCurveWarning{ color:#ffcb93; }
-	@media(max-width:1180px){ .savedDecks .detailHeaderShell{ grid-template-columns:minmax(0,1fr); gap:12px; } .fragmentCurveTrack{ height:44px; } }
+	.savedDecks .detailHeaderShell{ display:grid; grid-template-columns:minmax(0,1fr) minmax(340px,440px); gap:20px; align-items:start; }
+	@media(max-width:1180px){ .savedDecks .detailHeaderShell{ grid-template-columns:minmax(0,1fr); gap:12px; } }
 	@media(min-width:901px){ .savedDecks{ height:100dvh; display:flex; flex-direction:column; } .savedDecks .appShell{ flex:1; } .savedDecks .detailContent{ height:100%; } .savedDecks .detailHeaderShell{ flex:none; } .savedDecks .deckCardsWrap{ flex:1; } }
 	@media(min-width:901px){ .savedDecks .deckCardsWrap{ display:flex; flex-direction:column; } .savedDecks .deckCardsHeader{ flex:none; } .savedDecks .selectedDeckGrid{ flex:1; min-height:0; grid-template-columns:repeat(var(--saved-columns,8),minmax(0,1fr)); grid-template-rows:repeat(var(--saved-rows,3),minmax(0,1fr)); } .savedDecks .selectedCard{ min-height:0; } .savedDecks .selectedCard img{ height:100%; aspect-ratio:auto; } }
 	@media(max-width:900px){ .savedDecks .appShell{ grid-template-columns:220px minmax(0,1fr); } .savedDecks .topbar{ flex-wrap:wrap; gap:12px; } .savedDecks .topbarMeta{ min-width:0; } .savedDecks .topbarHeading{ flex:1; } .savedDecks .searchInput{ order:1; width:100%; } .savedDecks .detailActions .btn{ min-height:44px; } }
 	@media(max-width:640px){ .savedDecks .appShell{ grid-template-columns:1fr; margin:8px; } .savedDecks .sidebarPanel{ border-right:0; border-bottom:1px solid var(--line); } .savedDecks .deckList{ max-height:220px; } .savedDecks .topbar{ padding:10px 12px; } .savedDecks .logoImg{ width:64px; } .savedDecks .topbarTitle{ font-size:17px; } .savedDecks .topbarMeta{ gap:8px; } .savedDecks .topbar .btn{ padding:8px 12px; } .savedDecks .detailTitle{ font-size:18px; } .savedDecks .detailHeaderShell{ padding:12px; } .savedDecks .detailHeader{ grid-template-columns:64px minmax(0,1fr); gap:12px; } .savedDecks .detailLeader{ width:64px; height:92px; } .savedDecks .selectedDeckGrid{ grid-template-columns:repeat(4,minmax(0,1fr)); } .savedDecks .deckCardsHeader{ flex-wrap:wrap; gap:4px; } }
 	@media(prefers-reduced-motion:reduce){ .savedDecks *{ transition:none; } }
 	</style>
+	<link rel="stylesheet" href="./deckCharts.css?v=2026-11-25-1">
 </head>
 <body class="savedDecks">
 	<div class="topbar">
@@ -697,14 +684,30 @@
 							<div id="detailActions" class="detailActions"></div>
 						</div>
 					</div>
+					<div class="deckCharts">
 					<figure class="fragmentCurve" aria-labelledby="fragmentCurveTitle">
 						<div class="fragmentCurveHeader">
-							<h2 id="fragmentCurveTitle">Curva de Fragmentos</h2>
+							<h2 id="fragmentCurveTitle" class="deckChartTitle">Curva de Fragmentos</h2>
 							<div class="fragmentCurveAverage">Média <strong id="fragmentCurveAverage">—</strong></div>
 						</div>
 						<ol id="fragmentCurveBars" class="fragmentCurveBars" aria-label="Quantidade de cartas por custo em Fragmentos"></ol>
 						<figcaption id="fragmentCurveNote" class="fragmentCurveNote"></figcaption>
 					</figure>
+					<figure class="fragmentCurve" aria-labelledby="powerChartTitle">
+						<h2 id="powerChartTitle" class="deckChartTitle">Gráfico de Poder</h2>
+						<div id="powerChartPlot" class="powerChartPlot" role="img">
+							<div class="powerChartHalf powerChartHalf--attack" aria-hidden="true">
+								<div class="powerChartLabel"><span>Ataque ↑</span><strong id="powerAttackTotal">0</strong></div>
+								<div class="powerChartTrack"><div id="powerAttackFill" class="powerChartFill"></div></div>
+							</div>
+							<div class="powerChartHalf powerChartHalf--resistance" aria-hidden="true">
+								<div class="powerChartLabel"><span>Resistência ↓</span><strong id="powerResistanceTotal">0</strong></div>
+								<div class="powerChartTrack"><div id="powerResistanceFill" class="powerChartFill"></div></div>
+							</div>
+						</div>
+						<figcaption id="powerChartNote" class="fragmentCurveNote"></figcaption>
+					</figure>
+					</div>
 				</div>
 
 				<div class="deckCardsWrap">
@@ -719,7 +722,8 @@
 	</div>
 
 	<script src="../cards/cartas.js?v=2026-05-17-2"></script>
-	<script src="./deckShared.js?v=2026-11-23-1"></script>
+	<script src="./deckShared.js?v=2026-11-25-1"></script>
+	<script src="./deckCharts.js?v=2026-11-25-1"></script>
 	<script src="../mobile.js"></script>
 	<script>
 const {
@@ -727,7 +731,6 @@ const {
 	deleteDeckFromFirestoreLocal,
 	encodeDeck,
 	getCardImg,
-	getFragmentCurve,
 	getDeckKey,
 	getDeckName,
 	getGridCardImg,
@@ -971,47 +974,6 @@ function renderDeckCards(deck) {
 	requestAnimationFrame(fitSavedDeckGrid);
 }
 
-function renderFragmentCurve(deck) {
-	const curve = getFragmentCurve(deck.cards || []);
-	const bars = document.getElementById('fragmentCurveBars');
-	bars.replaceChildren();
-	document.getElementById('fragmentCurveAverage').textContent = curve.average == null
-		? '—' : curve.average.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-	const maximum = Math.max(1, ...curve.counts);
-	curve.counts.forEach((count, index) => {
-		const cost = index === 7 ? '7+' : String(index);
-		const label = `${index === 7 ? '7 ou mais' : cost} Fragmentos: ${count} carta${count === 1 ? '' : 's'}`;
-		const bin = document.createElement('li');
-		bin.className = 'fragmentCurveBin';
-		bin.setAttribute('aria-label', label);
-		bin.title = label;
-		const amount = document.createElement('span');
-		amount.className = 'fragmentCurveCount';
-		amount.textContent = String(count);
-		const track = document.createElement('div');
-		track.className = 'fragmentCurveTrack';
-		const fill = document.createElement('div');
-		fill.className = 'fragmentCurveFill';
-		fill.style.setProperty('--curve-height', `${count / maximum * 100}%`);
-		track.appendChild(fill);
-		const tick = document.createElement('span');
-		tick.className = 'fragmentCurveCost';
-		tick.textContent = cost;
-		for (const element of [amount, track, tick]) element.setAttribute('aria-hidden', 'true');
-		bin.append(amount, track, tick);
-		bars.appendChild(bin);
-	});
-	const note = document.getElementById('fragmentCurveNote');
-	note.classList.toggle('fragmentCurveWarning', curve.unavailable.length > 0);
-	note.textContent = curve.total
-		? `Custo em Fragmentos · ${curve.total} cartas, contando cada cópia.`
-		: 'Nenhuma carta com custo disponível neste baralho.';
-	if (curve.unavailable.length) {
-		note.textContent += ` ${curve.unavailable.length} carta(s) sem custo reconhecido, fora do cálculo.`;
-		console.warn('Curva de Fragmentos: cartas sem custo reconhecido', curve.unavailable);
-	}
-}
-
 function renderDeckDetail(deck) {
 	if (!deck) {
 		showEmptyState();
@@ -1097,7 +1059,7 @@ function renderDeckDetail(deck) {
 			await renderDecks();
 		}));
 
-		renderFragmentCurve(deck);
+		window.MytragorDeckCharts.render(deck.cards || []);
 		renderDeckCards(deck);
 	} catch (error) {
 		console.warn('renderDeckDetail failed', error, deck);
