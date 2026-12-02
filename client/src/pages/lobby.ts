@@ -6,6 +6,7 @@ import { hydrateSavedDecks, readSavedDecks, resolveDeckAssetPath, resolveLeaderA
 import { getLobbyInputs, log, renderMatches, renderPlayers, renderRooms, setReadyUI, setSlotPhase, setLobbyDeckAvailability, setLobbyServerAvailable } from "../ui/lobbyView";
 import { getAvatarId, getDisplayName } from "../ui/profile";
 import { trackMatchStarted } from "../analytics";
+import { accountAccessToken, accountStore, reportAccountError, scopedKey } from "../account/runtime";
 
 const view = getLobbyInputs();
 
@@ -177,12 +178,22 @@ function cycleSelectedDeck(direction: 1 | -1) {
 	syncSelectedDeckFromUI();
 }
 
-function sendSelectedDeckReady() {
+async function sendSelectedDeckReady() {
 	if (!room || !selectedDeck?.leaderName || !selectedDeck.cards.length) return false;
-	room.send("choose_deck", { deckId: selectedDeck.id, leaderId: selectedDeck.leaderName, cards: selectedDeck.cards, accessories: selectedDeck.accessories || {} });
-	room.send("choose_leader", { leaderId: selectedDeck.leaderName });
-	room.send("ready", { ready: true });
-	return true;
+	const activeRoom = room;
+	const deck = selectedDeck;
+	const owner = accountStore.userId;
+	try {
+		const accessToken = await accountAccessToken();
+		if (room !== activeRoom || selectedDeck !== deck || accountStore.userId !== owner) throw new Error("A conta ou o baralho mudou. Confira a selecao antes de ficar pronto.");
+		room.send("choose_deck", { deckId: deck.id, leaderId: deck.leaderName, cards: deck.cards, accessories: deck.accessories || {} });
+		room.send("choose_leader", { leaderId: deck.leaderName });
+		room.send("ready", { ready: true, accessToken });
+		return true;
+	} catch (error) {
+		reportAccountError(error);
+		return false;
+	}
 }
 
 
@@ -423,7 +434,7 @@ async function enterPrivateLobby(mode: "create" | "join") {
 		});
 
 		syncSelectedDeckFromUI();
-		if (sendSelectedDeckReady()) {
+		if (await sendSelectedDeckReady()) {
 			log("READY_SENT", { ready: true, mode: "private" });
 		} else {
 			log("PRIVATE_WAITING_DECK", { text: "Selecione um deck salvo para ficar pronto na sala privada." });
@@ -460,14 +471,24 @@ if (view.btnEditActiveDeck) view.btnEditActiveDeck.onclick = () => {
 		return;
 	}
 	try {
-		localStorage.setItem("mytragor_deck_edit_draft", JSON.stringify({ mode: "edit", deck: deckToEdit }));
+		localStorage.setItem(scopedKey("mytragor_deck_edit_draft"), JSON.stringify({ mode: "edit", deck: { ...deckToEdit, _id: deckToEdit.remoteId } }));
 	} catch {
 		// The deckbuilder remains available even if storage cannot be updated.
 	}
 	window.location.href = "./ui/deckbuilder.html?edit=1";
 };
+window.addEventListener("mytragor:account-change", () => {
+	if (room) room.send("ready", { ready: false });
+	myServerReady = false;
+	setReadyUI(false);
+	++deckRefreshToken;
+	availableDecks = [];
+	selectedDeck = null;
+	renderDeckSelector();
+	void refreshSavedDecks();
+});
 window.addEventListener("storage", (event) => {
-	if (event.key && event.key !== "mytragor_decks" && event.key !== "mytragor_play_deck") return;
+	if (event.key && event.key !== accountStore.key("mytragor_decks") && event.key !== accountStore.key("mytragor_play_deck")) return;
 	void refreshSavedDecks();
 });
 window.addEventListener("focus", () => void refreshSavedDecks());
@@ -496,7 +517,7 @@ if (view.btnReady) {
 			return;
 		}
 		if (nextReady && selectedDeck) {
-			sendSelectedDeckReady();
+			if (!await sendSelectedDeckReady()) return;
 		} else {
 			room?.send("ready", { ready: nextReady });
 		}

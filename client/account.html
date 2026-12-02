@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="referrer" content="no-referrer">
+	<title>Conta | Mytragor</title>
+	<style>
+		:root { color-scheme:dark; --gold:#f5c96a; --muted:#b8b1a3; --border:#65583f; }
+		* { box-sizing:border-box; }
+		body {
+			margin:0; min-height:100dvh; color:#f3ead7;
+			font:15px/1.6 "Segoe UI", "Trebuchet MS", sans-serif;
+			background:linear-gradient(180deg,rgba(7,8,11,.74),rgba(7,8,11,.96)),
+				url("/bgambientes/pagina desktop.png") center top / cover fixed;
+			background-color:#0a0a0f;
+		}
+		main { width:min(1040px,100%); padding:30px 24px 48px; margin:auto; }
+		a { color:var(--gold); text-decoration:none; }
+		a:hover { color:#fff0c7; text-decoration:underline; }
+		h1,h2,h3 { font-family:"Cinzel",Georgia,serif; font-weight:600; line-height:1.25; }
+		h1 { margin:10px 0 14px; font-size:clamp(30px,5vw,46px); color:#f4dfac; }
+		h2 { margin:0 0 10px; font-size:23px; color:#f4dfac; }
+		h3 { margin:24px 0 12px; font-size:15px; color:var(--gold); }
+		p { margin:0 0 16px; }
+		.account-header { display:flex; align-items:center; justify-content:space-between; gap:20px; }
+		.brand-name { color:var(--gold); letter-spacing:.24em; font:600 18px Georgia,serif; }
+		.back-link { font-size:13px; color:var(--muted); }
+		.account-hero { text-align:center; padding:44px 0 20px; }
+		.eyebrow { margin:0; color:var(--gold); font-size:11px; letter-spacing:.2em; text-transform:uppercase; }
+		.account-hero > p:last-child { color:var(--muted); max-width:580px; margin:0 auto; }
+		#account-status {
+			border:1px solid #82704b; border-radius:10px; padding:14px 18px;
+			background:rgba(17,19,24,.92); margin:16px 0 24px; overflow-wrap:anywhere;
+		}
+		.account-layout { display:grid; gap:24px; }
+		.panel {
+			min-width:0; border:1px solid var(--border); border-radius:14px; padding:28px;
+			background:linear-gradient(145deg,rgba(32,33,38,.97),rgba(14,16,22,.97));
+			box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px rgba(0,0,0,.25);
+		}
+		.auth-panel,.password-panel { width:min(100%,560px); justify-self:center; }
+		.panel-copy,.hint { color:var(--muted); font-size:13px; }
+		label { display:block; margin:18px 0; color:#e8ddc5; font-size:13px; }
+		input:not([type="hidden"]) {
+			display:block; width:100%; min-height:46px; padding:11px 13px; margin-top:7px;
+			border:1px solid #514735; border-radius:8px; background:#101218;
+			color:#f3ead7; font:15px "Segoe UI",sans-serif;
+		}
+		input:focus { border-color:var(--gold); }
+		fieldset { min-width:0; border:0; margin:0; padding:0; }
+		button,.button-link {
+			display:inline-flex; align-items:center; justify-content:center; gap:8px;
+			min-height:44px; padding:11px 18px; border:1px solid var(--border); border-radius:8px;
+			background:linear-gradient(180deg,#26282d,#15171c); color:#eee5d3;
+			cursor:pointer; font:600 14px "Segoe UI",sans-serif; text-align:center;
+		}
+		button:hover,.button-link:hover { border-color:#e4c47d; color:#fff0c7; text-decoration:none; }
+		button.primary {
+			color:#2c1d08; border-color:#efd18b;
+			background:linear-gradient(180deg,#f3d37a,#d7a93d 52%,#9a6a26);
+			box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 4px 12px rgba(0,0,0,.25);
+		}
+		button:disabled { cursor:wait; opacity:.55; }
+		:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
+		.actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:22px; }
+		.auth-actions > button { flex:1; }
+		.auth-help { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:14px; }
+		.text-button { border:0; background:none; color:var(--muted); padding:4px 0; min-height:36px; font-size:12px; }
+		.profile-layout { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); gap:24px; align-items:start; }
+		.profile-heading { display:flex; align-items:center; gap:18px; margin-bottom:24px; }
+		.profile-heading p { margin:0; }
+		.avatar-preview {
+			width:90px; height:90px; flex-shrink:0; display:grid; place-items:center;
+			border:1px solid #b49755; border-radius:50%; background:radial-gradient(circle,#363021,#111318);
+			box-shadow:0 0 0 5px rgba(245,201,106,.05); overflow:hidden;
+		}
+		.avatar-preview img { width:76px; height:76px; object-fit:contain; border-radius:50%; }
+		button.avatar-preview { padding:0; cursor:pointer; position:relative; }
+		button.avatar-preview::after {
+			content:"+"; position:absolute; bottom:0; right:6px; border-radius:50%;
+			background:#e4c47d; color:#21190c; width:24px; height:24px; font-size:18px;
+		}
+		.avatar-preview-placeholder { color:var(--gold); font:32px Georgia,serif; }
+		.avatar-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+		.avatar-option { flex-direction:column; min-width:0; min-height:104px; padding:10px 4px; font-size:11px; font-weight:400; }
+		.avatar-option img { width:60px; height:60px; object-fit:contain; }
+		.avatar-option[aria-pressed="true"] { border-color:var(--gold); background:#343024; box-shadow:0 0 0 2px rgba(245,201,106,.16); }
+		.avatar-option.avatar-none { min-height:44px; margin-top:14px; padding:8px 14px; }
+		.available-badge { display:inline-block; border:1px solid #655d3d; border-radius:20px; padding:3px 10px; color:#e1c684; font-size:11px; }
+		.inventory-categories { display:grid; gap:10px; margin-top:16px; }
+		.inventory-category { width:100%; justify-content:space-between; text-align:left; padding:14px 16px; }
+		.inventory-category small { display:block; font-size:11px; color:var(--muted); font-weight:400; }
+		.inventory-dialog {
+			width:min(620px,calc(100% - 24px)); max-height:calc(100dvh - 32px); padding:24px;
+			border:1px solid #b49755; border-radius:14px; color:#f3ead7;
+			background:linear-gradient(145deg,#202126,#0e1016); overflow-y:auto;
+			box-shadow:0 24px 80px #0009;
+		}
+		.inventory-dialog::backdrop { background:#050609cc; backdrop-filter:blur(4px); }
+		.inventory-dialog-header { display:flex; justify-content:space-between; align-items:start; gap:12px; }
+		.inventory-dialog h2 { margin:6px 0 12px; }
+		.inventory-dialog-close { flex-shrink:0; min-width:44px; padding:8px; }
+		.inventory-items { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:20px; }
+		.inventory-item { margin:0; padding:12px; border:1px solid #514735; border-radius:10px; text-align:center; font-size:12px; }
+		.inventory-item img { display:block; width:100%; height:110px; object-fit:contain; margin-bottom:10px; }
+		.inventory-item span { display:block; margin-top:4px; color:#e1c684; font-size:11px; }
+		.inventory-dialog-footer { margin-top:24px; display:flex; justify-content:flex-end; }
+		body:has(.inventory-dialog[open]) { overflow:hidden; }
+		.profile-save { width:100%; margin-top:24px; }
+		.deck-panel .button-link,.deck-panel > button { width:100%; margin:4px 0 12px; }
+		.deck-panel hr { border:0; border-top:1px solid #514735; margin:24px 0; }
+		#logout { color:#d4b6a7; }
+		.password-panel { border-color:#b49755; }
+		.account-footer { display:flex; justify-content:center; flex-wrap:wrap; gap:12px 28px; margin-top:28px; font-size:13px; }
+		[hidden] { display:none!important; }
+		@media (max-width:780px) {
+			.profile-layout { grid-template-columns:minmax(0,1fr); }
+			main { padding:20px 16px 36px; }
+			.panel { padding:22px; }
+		}
+		@media (max-width:480px) {
+			body { background-image:linear-gradient(180deg,rgba(7,8,11,.76),rgba(7,8,11,.96)),url("/bgambientes/pagina mobile.png"); background-attachment:scroll; }
+			.account-hero { padding-top:32px; }
+			.brand-name { font-size:14px; letter-spacing:.16em; }
+			.back-link { font-size:11px; }
+			.avatar-grid { gap:7px; }
+			.avatar-option { min-height:88px; font-size:10px; }
+			.avatar-option img { width:46px; height:46px; }
+			.profile-heading { gap:14px; }
+			.avatar-preview { width:74px; height:74px; }
+			.avatar-preview img { width:62px; height:62px; }
+			.inventory-dialog { padding:20px 16px; }
+			.panel { padding:20px 16px; }
+		}
+	</style>
+</head>
+<body>
+	<main id="account-root"></main>
+	<script src="/ui/profileAvatars.js"></script>
+	<script src="/ui/accessoryCatalog.js"></script>
+	<script type="module" src="/src/account.ts"></script>
+</body>
+</html>

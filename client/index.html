@@ -1321,19 +1321,11 @@
     </div>
   </div>
 
+  <script src="/ui/profileAvatars.js"></script>
   <script>
     const DISPLAY_NAME_KEY = "mytragor.displayName";
     const AVATAR_KEY = "mytragor.avatar";
-    const AVATAR_OPTIONS = [
-      { id: "chosen:valbrak", label: "Valbrak", img: "/avatars/chosens/valbrak.png", kind: "chosen" },
-      { id: "chosen:katsu", label: "Katsu", img: "/avatars/chosens/katsu.png", kind: "chosen" },
-      { id: "chosen:leafae", label: "Leafae", img: "/avatars/chosens/leafae.png", kind: "chosen" },
-      { id: "chosen:ademais", label: "Ademais", img: "/avatars/chosens/ademais.png", kind: "chosen" },
-      { id: "filiacao:arcana", label: "Arcana", img: "/avatars/filiaçoes/arcano.png", kind: "filiacao" },
-      { id: "filiacao:marcial", label: "Marcial", img: "/avatars/filiaçoes/marcial.png", kind: "filiacao" },
-      { id: "filiacao:religioso", label: "Religioso", img: "/avatars/filiaçoes/religioso.png", kind: "filiacao" },
-      { id: "filiacao:sombras", label: "Sombras", img: "/avatars/filiaçoes/sombras1.png", kind: "filiacao" }
-    ];
+    const AVATAR_OPTIONS = window.MytragorProfileAvatars;
     const modal = document.getElementById("profileModal");
     const input = document.getElementById("displayNameInput");
     const btnProfile = document.getElementById("btnProfile");
@@ -1345,9 +1337,10 @@
     const avatarGridChosen = document.getElementById("avatarGridChosen");
     const avatarGridFiliacao = document.getElementById("avatarGridFiliacao");
     let pendingAvatar = "";
+    let availableAvatarIds = new Set();
 
     function getName() {
-      return localStorage.getItem(DISPLAY_NAME_KEY) || "";
+      return localStorage.getItem(window.MytragorAccount ? window.MytragorAccount.key(DISPLAY_NAME_KEY) : DISPLAY_NAME_KEY) || "";
     }
 
     function setName(value) {
@@ -1359,7 +1352,7 @@
     }
 
     function getAvatar() {
-      return localStorage.getItem(AVATAR_KEY) || "";
+      return localStorage.getItem(window.MytragorAccount ? window.MytragorAccount.key(AVATAR_KEY) : AVATAR_KEY) || "";
     }
 
     function setAvatar(value) {
@@ -1407,6 +1400,7 @@
         btn.setAttribute("aria-label", option.label);
         applyAvatarVisual(btn, option);
         btn.onclick = () => {
+          if (!availableAvatarIds.has(option.id)) return;
           pendingAvatar = option.id;
           markSelectedAvatar();
         };
@@ -1425,8 +1419,27 @@
       btnProfile.textContent = savedName || "Meu nome";
     }
 
-    function openModal() {
+    async function openModal() {
+      if (!window.MytragorAccount) {
+        window.location.href = "/account.html";
+        return;
+      }
+      if (window.MytragorAccount.userId) {
+        window.location.href = "/account.html";
+        return;
+      }
       if (!modal || !input) return;
+      try {
+        const items = await window.MytragorAccount.inventory();
+        if (window.MytragorAccount.userId) { window.location.href = "/account.html"; return; }
+        availableAvatarIds = new Set(items.filter(item => item.category === "icon").map(item => item.item_id));
+        modal.querySelectorAll("[data-avatar-id]").forEach(button => {
+          button.style.display = availableAvatarIds.has(button.dataset.avatarId) ? "" : "none";
+        });
+      } catch (error) {
+        window.MytragorAccount.report(error);
+        return;
+      }
       modal.classList.add("show");
       modal.setAttribute("aria-hidden", "false");
       input.value = getName();
@@ -1445,8 +1458,16 @@
     btnProfile && (btnProfile.onclick = openModal);
     btnAvatarPreview && (btnAvatarPreview.onclick = openModal);
     btnCancel && (btnCancel.onclick = closeModal);
-    btnSave && (btnSave.onclick = () => {
+    btnSave && (btnSave.onclick = async () => {
       if (!input) return;
+      try {
+        const items = await window.MytragorAccount.inventory();
+        if (window.MytragorAccount.userId) throw new Error("A conta mudou. Edite o perfil na pagina da conta.");
+        if (pendingAvatar && !items.some(item => item.category === "icon" && item.item_id === pendingAvatar)) throw new Error("Escolha um icone disponivel para visitantes.");
+      } catch (error) {
+        window.MytragorAccount.report(error);
+        return;
+      }
       setName(input.value);
       setAvatar(pendingAvatar);
       syncProfileButtonLabel();
@@ -1501,6 +1522,13 @@
     window.addEventListener("resize", updateBackgroundMetrics);
     window.addEventListener("load", updateBackgroundMetrics);
     renderAvatarGrids();
+    window.addEventListener("mytragor:account-change", () => {
+      closeModal();
+      availableAvatarIds = new Set();
+      syncProfileButtonLabel();
+      syncAvatarPreview();
+      closeModal();
+    });
     syncProfileButtonLabel();
     syncAvatarPreview();
     updateBackgroundMetrics();

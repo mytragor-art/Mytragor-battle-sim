@@ -3,6 +3,7 @@ import { resolveHttpBase, resolveServerEndpoint } from "../config/runtime";
 import { hydrateSavedDecks, readSavedDecks, resolveDeckAssetPath, resolveLeaderArtwork, type SavedDeck } from "../ui/deckStore";
 import { getLobbyInputs, log, renderPlayers, renderRooms, setReadyUI, setSlotPhase } from "../ui/lobbyView";
 import { getAvatarId, getDisplayName } from "../ui/profile";
+import { accountAccessToken, accountStore, reportAccountError, scopedKey } from "../account/runtime";
 import { trackMatchStarted } from "../analytics";
 
 const view = getLobbyInputs();
@@ -410,7 +411,7 @@ function openDeckEditor(deckToEdit: SavedDeck | null | undefined) {
 		return;
 	}
 	try {
-		localStorage.setItem("mytragor_deck_edit_draft", JSON.stringify({ mode: "edit", deck: deckToEdit }));
+		localStorage.setItem(scopedKey("mytragor_deck_edit_draft"), JSON.stringify({ mode: "edit", deck: { ...deckToEdit, _id: deckToEdit.remoteId } }));
 	} catch {}
 	window.location.href = "./ui/deckbuilder.html?edit=1";
 }
@@ -419,8 +420,19 @@ if (btnEditBotDeck) btnEditBotDeck.onclick = () => openDeckEditor(selectedBotDec
 if (btnOpenBotDeckBuilder) btnOpenBotDeckBuilder.onclick = () => { window.location.href = "./ui/deckbuilder.html"; };
 if (btnPreviousBotDeck) btnPreviousBotDeck.onclick = () => cycleBotDeck(-1);
 if (btnNextBotDeck) btnNextBotDeck.onclick = () => cycleBotDeck(1);
+window.addEventListener("mytragor:account-change", () => {
+	if (room) room.send("ready", { ready: false });
+	myServerReady = false;
+	setReadyUI(false);
+	++deckRefreshToken;
+	availableDecks = [];
+	selectedDeck = null;
+	selectedBotDeck = null;
+	renderDeckSelector();
+	void refreshSavedDecks();
+});
 window.addEventListener("storage", (event) => {
-	if (event.key && event.key !== "mytragor_decks" && event.key !== "mytragor_play_deck") return;
+	if (event.key && event.key !== accountStore.key("mytragor_decks") && event.key !== accountStore.key("mytragor_play_deck")) return;
 	void refreshSavedDecks();
 });
 window.addEventListener("focus", () => void refreshSavedDecks());
@@ -453,6 +465,16 @@ if (view.btnReady) {
 			log("ERROR", { text: "Selecione também o deck que a IA vai jogar." });
 			return;
 		}
+		const activeRoom = room;
+		const owner = accountStore.userId;
+		let accessToken: string | null;
+		try {
+			accessToken = await accountAccessToken();
+			if (room !== activeRoom || accountStore.userId !== owner) throw new Error("A conta mudou. Confira a selecao antes de ficar pronto.");
+		} catch (error) {
+			reportAccountError(error);
+			return;
+		}
 		if (nextReady && selectedDeck) {
 			room?.send("choose_deck", { deckId: selectedDeck.id, leaderId: selectedDeck.leaderName, cards: selectedDeck.cards, accessories: selectedDeck.accessories || {} });
 			room?.send("choose_leader", { leaderId: selectedDeck.leaderName });
@@ -460,7 +482,7 @@ if (view.btnReady) {
 		if (nextReady && selectedBotDeck) {
 			room?.send("choose_bot_deck", { deckId: selectedBotDeck.id, leaderId: selectedBotDeck.leaderName, cards: selectedBotDeck.cards, accessories: selectedBotDeck.accessories || {} });
 		}
-		room?.send("ready", { ready: nextReady });
+		room?.send("ready", { ready: nextReady, accessToken });
 		log("READY_SENT", { ready: nextReady, mode: "solo" });
 	};
 }

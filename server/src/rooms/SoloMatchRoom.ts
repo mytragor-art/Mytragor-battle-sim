@@ -1,5 +1,6 @@
 import { randomInt } from "crypto";
 import { Room, Client } from "colyseus";
+import { requireCosmetic, validateMatchInventory, type InventoryContext } from "../inventory";
 import { findCardDef } from "../game/cardCatalog";
 import { describeClientDiagnostic } from "../utils/clientDiagnostics";
 import { createUsageRecorder } from "../utils/usageStats";
@@ -82,6 +83,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 	private botInitiativeTimer: NodeJS.Timeout | null = null;
 	private reservedSeat: ReservedSeat | null = null;
 	private consumedJoinToken = false;
+	private inventory: InventoryContext | null = null;
 	private failedBotReplacementTurn = -1;
 	private failedBotReplacementCardIds = new Set<string>();
 	private pendingMulligans: Record<Slot, number[] | null> = { p1: null, p2: null };
@@ -95,11 +97,6 @@ export class SoloMatchRoom extends Room<MatchState> {
 
 	private sanitizeDisplayName(name: unknown): string {
 		return String(name || "").trim().slice(0, 18);
-	}
-
-	private sanitizeAvatarId(avatarId: unknown): string {
-		const value = String(avatarId || "").trim();
-		return ["chosen:valbrak", "chosen:katsu", "chosen:leafae", "chosen:ademais", "filiacao:arcana", "filiacao:marcial", "filiacao:religioso", "filiacao:sombras"].includes(value) ? value : "";
 	}
 
 	private safeRun(context: string, fn: () => void, client?: Client) {
@@ -1914,8 +1911,9 @@ export class SoloMatchRoom extends Room<MatchState> {
 		return this.reservedSeat;
 	}
 
-	onCreate(options: any) {
+	async onCreate(options: any) {
 		this.setState(new MatchState());
+		this.inventory = (await validateMatchInventory(options || {}, true)).p1;
 		this.matchOptions = {
 			p1: options?.p1,
 			p2: {
@@ -1932,7 +1930,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 			lobbySessionId: String(options.seatReservation.lobbySessionId || ""),
 			slot: options.seatReservation.slot === "p2" ? "p2" : "p1",
 			displayName: this.sanitizeDisplayName(options.seatReservation.displayName),
-			avatarId: this.sanitizeAvatarId(options.seatReservation.avatarId)
+			avatarId: String(options.seatReservation.avatarId || "")
 		} : null;
 		this.bot = {
 			displayName: this.sanitizeDisplayName(options?.bot?.displayName || "IA"),
@@ -2100,8 +2098,14 @@ export class SoloMatchRoom extends Room<MatchState> {
 			this.safeRun("set_name", () => {
 			const player = this.state.players.get(client.sessionId);
 			if (!player) return;
+			try {
+				requireCosmetic(this.inventory?.items || [], "icon", msg?.avatarId);
+			} catch (error) {
+				client.send("error", { message: error instanceof Error ? error.message : "Icone indisponivel." });
+				return;
+			}
 			player.displayName = this.sanitizeDisplayName(msg?.name);
-			player.avatarId = this.sanitizeAvatarId(msg?.avatarId);
+			player.avatarId = String(msg?.avatarId || "");
 			}, client);
 		});
 

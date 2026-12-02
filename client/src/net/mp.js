@@ -1,25 +1,28 @@
 import * as Colyseus from "colyseus.js";
+import { accountAccessToken } from "../account/runtime";
 export async function connectClient(endpoint) {
     const config = { endpoint };
     return new Colyseus.Client(config.endpoint);
 }
 export async function joinOrCreateLobby(client, roomId, forceCreate = false) {
+    const auth = { accessToken: await accountAccessToken() };
     if (forceCreate)
-        return client.create("lobby");
+        return client.create("lobby", auth);
     if (!roomId)
-        return client.joinOrCreate("lobby", { queue: "public" });
-    return client.joinById(roomId);
+        return client.joinOrCreate("lobby", { queue: "public", ...auth });
+    return client.joinById(roomId, auth);
 }
 export async function createPrivateLobby(client, privateCode) {
-    return client.create("private_lobby", { queue: "private", privateCode });
+    return client.create("private_lobby", { queue: "private", privateCode, accessToken: await accountAccessToken() });
 }
 export async function joinPrivateLobby(client, privateCode) {
-    return client.join("private_lobby", { queue: "private", privateCode });
+    return client.join("private_lobby", { queue: "private", privateCode, accessToken: await accountAccessToken() });
 }
 export async function joinOrCreateNamedRoom(client, roomName, roomId, forceCreate = false) {
+    const auth = { accessToken: await accountAccessToken() };
     if (forceCreate || !roomId)
-        return client.create(roomName);
-    return client.joinById(roomId);
+        return client.create(roomName, auth);
+    return client.joinById(roomId, auth);
 }
 export async function joinMatchById(client, matchRoomId, options) {
     return client.joinById(matchRoomId, options);

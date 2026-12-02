@@ -12,47 +12,19 @@
 	const DECK_EDIT_DRAFT_KEY = "mytragor_deck_edit_draft";
 	const ASSET_CACHE_VERSION = "2026-11-16-1";
 
-	function initFirebaseCompatLocal() {
-		try {
-			if (global._mytragor_firebase_init_local) return;
-			if (typeof global.FIREBASE_CONFIG === "undefined") return;
-			if (global.firebase && global.firebase.initializeApp) {
-				global.firebase.initializeApp(global.FIREBASE_CONFIG);
-				global._mytragor_firebase_init_local = true;
-			}
-		} catch (error) {
-			console.warn("initFirebaseCompatLocal failed", error);
-		}
+	function accountReady() {
+		if (global.MytragorAccount) return global.MytragorAccount.ready;
+		return new Promise((resolve, reject) => {
+			const timer = setTimeout(() => reject(new Error("A integracao de contas nao carregou. Atualize a pagina; os baralhos locais foram preservados.")), 15000);
+			global.addEventListener("mytragor:account-ready", () => {
+				clearTimeout(timer);
+				global.MytragorAccount.ready.then(resolve, reject);
+			}, { once: true });
+		});
 	}
 
-	async function loadUserDecksFromFirestoreLocal() {
-		try {
-			initFirebaseCompatLocal();
-			if (!global.firebase || !global.firebase.auth) return [];
-			const user = global.firebase.auth().currentUser;
-			if (!user) return [];
-			const db = global.firebase.firestore();
-			const snap = await db.collection("users").doc(user.uid).collection("decks").get();
-			return snap.docs.map((doc) => ({ _id: doc.id, ...(doc.data() || {}) }));
-		} catch (error) {
-			console.warn("loadUserDecksFromFirestoreLocal failed", error);
-			return [];
-		}
-	}
-
-	async function deleteDeckFromFirestoreLocal(id) {
-		try {
-			initFirebaseCompatLocal();
-			if (!global.firebase || !global.firebase.auth) return false;
-			const user = global.firebase.auth().currentUser;
-			if (!user) return false;
-			const db = global.firebase.firestore();
-			await db.collection("users").doc(user.uid).collection("decks").doc(id).delete();
-			return true;
-		} catch (error) {
-			console.warn("deleteDeckFromFirestoreLocal failed", error);
-			return false;
-		}
+	function storageKey(key) {
+		return global.MytragorAccount.key(key);
 	}
 
 	function normalizeCardName(value) {
@@ -87,7 +59,7 @@
 			return matchesCardName(card, source.leader || source.leaderName || "");
 		}) || null;
 		const deckName = String(source.deckName || source.leader || source.leaderName || `Baralho ${index + 1}`);
-		const leaderName = String((leaderDef && leaderDef.name) || source.leader || source.leaderName || "Desconhecido");
+		const leaderName = String((leaderDef && leaderDef.name) || source.leader || source.leaderName || "");
 		const accessories = source.accessories && typeof source.accessories === "object"
 			? {
 				playmat: String(source.accessories.playmat || "").trim(),
@@ -121,10 +93,29 @@
 		return [getDeckName(deck), getLeaderName(deck), deck.fragImg || "", (deck.cards || []).join("|")].join("::");
 	}
 
+	function validateDeck(deck) {
+		const leader = global.CARD_DEFS.find(card => card.kind === "leader"
+			&& (matchesCardName(card, deck.leaderName || deck.leader) || (deck.leaderKey && card.key === deck.leaderKey)));
+		if (!leader || !Array.isArray(deck.cards) || deck.cards.length !== 40) return "Escolha um lider e complete 40 cartas antes de jogar.";
+		const counts = new Map();
+		for (const name of deck.cards) {
+			const card = getCardDef(name);
+			if (!card || !["ally", "spell", "equip", "env", "truque"].includes(card.kind)
+				|| String(card.key || "").startsWith("token_") || String(card.img || "").includes("/tokens/")
+				|| card.name === "Cidadãos Unidos") return `Carta nao jogavel no baralho: ${name}`;
+			counts.set(card.name, (counts.get(card.name) || 0) + 1);
+			if (counts.get(card.name) > 3) return `Maximo de 3 copias: ${card.name}`;
+			const faction = normalizeCardName(card.filiacao || "");
+			const leaderFaction = normalizeCardName(leader.filiacao || leader.filiation || "");
+			if (leaderFaction && faction !== "neutra" && faction !== leaderFaction) return `Carta de outra filiacao: ${card.name}`;
+		}
+		return "";
+	}
+
 	function openDeckInEditor(deck) {
 		try {
-			global.localStorage.setItem(DECK_EDIT_DRAFT_KEY, JSON.stringify({
-				mode: deck && deck._id ? "copy" : "edit",
+			global.localStorage.setItem(storageKey(DECK_EDIT_DRAFT_KEY), JSON.stringify({
+				mode: "edit",
 				deck: normalizeDeck(deck, 0)
 			}));
 		} catch (error) {
@@ -299,26 +290,14 @@
 	}
 
 	async function getSavedDecks() {
-		let remote = [];
 		try {
-			remote = await loadUserDecksFromFirestoreLocal();
-		} catch {}
-		if (Array.isArray(remote) && remote.length) {
-			const normalizedRemote = remote.map((deck, index) => normalizeDeck(deck, index));
-			try {
-				global.localStorage.setItem("mytragor_decks", JSON.stringify(normalizedRemote));
-			} catch (error) {
-				console.warn("sync remote decks to localStorage failed", error);
-			}
-			return normalizedRemote;
-		}
-		const raw = global.localStorage.getItem("mytragor_decks");
-		if (!raw) return [];
-		try {
-			const parsed = JSON.parse(raw);
-			return Array.isArray(parsed) ? parsed.map((deck, index) => normalizeDeck(deck, index)) : [];
-		} catch {
-			return [];
+			await accountReady();
+			return (await global.MytragorAccount.list()).map(normalizeDeck);
+		} catch (error) {
+			console.error("Falha ao carregar baralhos", error);
+			if (global.MytragorAccount) global.MytragorAccount.report(error);
+			else global.alert(error.message);
+			throw error;
 		}
 	}
 
@@ -328,7 +307,9 @@
 		CHOSEN_IMAGES,
 		DECK_EDIT_DRAFT_KEY,
 		attachGridThumb,
-		deleteDeckFromFirestoreLocal,
+		accountReady,
+		storageKey,
+		validateDeck,
 		decodeDeck,
 		encodeDeck,
 		getCardDef,
@@ -341,8 +322,6 @@
 		getGridCardImg,
 		getLeaderName,
 		getSavedDecks,
-		initFirebaseCompatLocal,
-		loadUserDecksFromFirestoreLocal,
 		matchesCardName,
 		normalizeCardName,
 		normalizeDeck,

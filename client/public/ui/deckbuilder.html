@@ -1983,7 +1983,9 @@
   </div>
 
   <script src="../cards/cartas.js?v=2026-05-17-2"></script>
-  <script src="./deckShared.js?v=2026-11-25-2"></script>
+  <script src="./deckShared.js?v=2026-12-02-1"></script>
+  <script src="./accessoryCatalog.js"></script>
+  <script type="module" src="/static/account.js"></script>
   <script src="./deckCode.js?v=2026-11-25-1"></script>
   <script src="./deckCharts.js?v=2026-11-25-1"></script>
   <script src="./presetDeckCatalog.js"></script>
@@ -2048,34 +2050,12 @@
     const btnApplyPresetDeck = document.getElementById('btnApplyPresetDeck');
     const DECK_EDIT_DRAFT_KEY = 'mytragor_deck_edit_draft';
     const ACCESSORY_PREFS_KEY = 'mytragor_accessory_prefs';
+    let editorOwner;
+    let editorReady = false;
+    const storageKey = key => window.MytragorAccount.key(key);
     const PRESET_DECKS = Array.isArray(window.MytragorPresetDeckCatalog) ? window.MytragorPresetDeckCatalog : [];
-    const ACCESSORY_GROUPS = [
-      {
-        key: 'playmat',
-        title: 'Playmats',
-        description: 'Escolha a superfície visual usada na mesa durante a partida.',
-        options: [
-          { value: 'no-playmat', label: 'Sem playmat', description: '' },
-          { value: 'mytragor-classic', label: 'Mytragor Clássico', description: 'Usa o playmat padrão dourado do simulador.', thumb: 'publicadas/assets/playmat/playmat-base.thumb.webp' },
-          { value: 'playmat-executor', label: 'Playmat Executor', description: 'Usa o playmat Executor.', thumb: 'publicadas/assets/acessorios/playmat/playmat executor.thumb.webp' },
-          { value: 'playmat-leao-rei-sagrado', label: 'Playmat Leao Rei Sagrado', description: 'Usa o playmat Leao Rei Sagrado.', thumb: 'publicadas/assets/acessorios/playmat/playmat leão rei sagrado.thumb.webp' },
-          { value: 'playmat-livro-arcano', label: 'Playmat Livro Arcano', description: 'Usa o playmat Livro Arcano.', thumb: 'publicadas/assets/acessorios/playmat/playmat livro arcano.thumb.webp' },
-          { value: 'playmat-sede-de-vinganca', label: 'Playmat Sede de Vinganca', description: 'Usa o playmat Sede de Vinganca.', thumb: 'publicadas/assets/acessorios/playmat/playmat sede de vingança.thumb.webp' }
-        ]
-      },
-      {
-        key: 'sleeve',
-        title: 'Sleeves',
-        description: 'Defina o estilo geral das costas e molduras das cartas.',
-        options: [
-          { value: 'no-sleeve', label: 'Sem sleeve extra', description: 'Mantém apenas a arte base das cartas.', thumb: 'publicadas/ui/layout-background.ai.thumb.webp' },
-          { value: 'sleeve-arcano', label: 'Sleeve Arcano', description: '', thumb: 'publicadas/assets/acessorios/sleeve/sleeve Arcano.thumb.webp' },
-          { value: 'sleeve-marcial', label: 'Sleeve Marcial', description: '', thumb: 'publicadas/assets/acessorios/sleeve/sleeve Marcial.thumb.webp' },
-          { value: 'sleeve-religioso', label: 'Sleeve Religioso', description: '', thumb: 'publicadas/assets/acessorios/sleeve/sleeve religioso.thumb.webp' },
-          { value: 'sleeve-sombras', label: 'Sleeve Sombras', description: '', thumb: 'publicadas/assets/acessorios/sleeve/sleeve sombras.thumb.webp' }
-        ]
-      }
-    ];
+    const ACCESSORY_CATALOG = window.MytragorAccessoryCatalog;
+    let ACCESSORY_GROUPS = [];
 
     const FRAG_OPTIONS = [
       { label: 'Arcano', img: '../fragments/layout-fragmento_arcano.png' },
@@ -2124,7 +2104,7 @@
     let chosenFragImg = null;
     let saveFragmentConfirmed = false;
     let editSession = null;
-    let accessoryPrefs = readAccessoryPrefs();
+    let accessoryPrefs = getDefaultAccessoryPrefs();
 
     const filterState = {
       query: '',
@@ -2533,27 +2513,37 @@
       const defaults = getDefaultAccessoryPrefs();
       const source = raw && typeof raw === 'object' ? raw : {};
       const normalized = { ...defaults };
-      ACCESSORY_GROUPS.forEach((group) => {
-        const allowedValues = new Set(group.options.map((option) => option.value));
-        const candidate = String(source[group.key] || defaults[group.key] || '').trim();
-        normalized[group.key] = allowedValues.has(candidate) ? candidate : defaults[group.key];
+      ACCESSORY_CATALOG.forEach((group) => {
+        const candidate = source[group.key];
+        if (candidate != null && typeof candidate !== 'string') throw new Error('Acessorio invalido.');
+        normalized[group.key] = candidate || defaults[group.key];
       });
       return normalized;
     }
 
     function readAccessoryPrefs() {
       try {
-        const raw = localStorage.getItem(ACCESSORY_PREFS_KEY);
+        const raw = localStorage.getItem(storageKey(ACCESSORY_PREFS_KEY));
         if (!raw) return getDefaultAccessoryPrefs();
         return normalizeAccessoryPrefs(JSON.parse(raw));
-      } catch {
-        return getDefaultAccessoryPrefs();
+      } catch (error) {
+        window.MytragorAccount.report(new Error('Preferencias de acessorios invalidas. O armazenamento original foi preservado.'));
+        throw error;
       }
     }
 
     function saveAccessoryPrefs(prefs) {
-      accessoryPrefs = normalizeAccessoryPrefs(prefs);
-      localStorage.setItem(ACCESSORY_PREFS_KEY, JSON.stringify(accessoryPrefs));
+      const selected = normalizeAccessoryPrefs(prefs);
+      for (const group of ACCESSORY_GROUPS) {
+        if (!group.options.some(option => option.value === selected[group.key])) {
+          throw new Error('Acessorio indisponivel na conta. Escolha outra opcao antes de salvar.');
+        }
+      }
+      if (editorReady) {
+        if (window.MytragorAccount.userId !== editorOwner) throw new Error('A conta mudou. Reabra o editor.');
+        localStorage.setItem(storageKey(ACCESSORY_PREFS_KEY), JSON.stringify(selected));
+      }
+      accessoryPrefs = selected;
       refreshAccessoriesButton();
     }
 
@@ -2579,6 +2569,10 @@
     }
 
     function showAccessoriesModal() {
+      if (!editorReady || window.MytragorAccount.userId !== editorOwner) {
+        window.MytragorAccount.report(new Error('Aguarde o inventario carregar na conta correta.'));
+        return;
+      }
       const draft = normalizeAccessoryPrefs(accessoryPrefs);
       const overlay = document.createElement('div');
       overlay.className = 'modalOverlay';
@@ -2602,8 +2596,12 @@
       });
 
       function saveAndClose() {
-        saveAccessoryPrefs(draft);
-        close();
+        try {
+          saveAccessoryPrefs(draft);
+          close();
+        } catch (error) {
+          window.MytragorAccount.report(error);
+        }
       }
 
       function renderHub() {
@@ -2994,7 +2992,7 @@
         chosenLeader ? LEADER_FILIACAO[chosenLeader.name] || chosenLeader.name : 'Escolha um líder',
         missingCards ? `Falta${missingCards === 1 ? '' : 'm'} ${missingCards} carta${missingCards === 1 ? '' : 's'}` : '40 cartas completas'
       ].join(' · ');
-      btnSalvar.disabled = !(chosenLeader && deck.length === 40);
+      btnSalvar.disabled = !editorReady;
       btnPlay.disabled = !(chosenLeader && deck.length === 40);
       mobileDeckCount.textContent = `${deck.length}/40`;
       mobileDeckLeader.textContent = chosenLeader ? `Líder: ${chosenLeader.name}` : 'Escolher líder';
@@ -3085,38 +3083,15 @@
       renderPool();
     }
 
-    function getSavedDecksLocal() {
-      const raw = localStorage.getItem('mytragor_decks');
-      if (!raw) return [];
-      try { return JSON.parse(raw); } catch { return []; }
-    }
-
-    function saveSavedDecksLocal(arr) {
-      localStorage.setItem('mytragor_decks', JSON.stringify(arr));
-    }
-
-    function findDeckIndex(arr, target) {
-      if (!Array.isArray(arr) || !target) return -1;
-      const targetDeckId = String(target.deckId || target.id || '').trim();
-      const targetRemoteId = String(target._id || '').trim();
-      return arr.findIndex(item => {
-        const itemDeckId = String(item && (item.deckId || item.id) || '').trim();
-        const itemRemoteId = String(item && item._id || '').trim();
-        if (targetRemoteId && itemRemoteId && targetRemoteId === itemRemoteId) return true;
-        if (targetDeckId && itemDeckId && targetDeckId === itemDeckId) return true;
-        return String(item && item.deckName || '').trim() === String(target.deckName || '').trim()
-          && String(item && (item.leader || item.leaderName) || '').trim() === String(target.leader || target.leaderName || '').trim();
-      });
-    }
-
     function readEditDraft() {
+      if (!editorReady) return null;
       const params = new URLSearchParams(window.location.search || '');
       if (params.get('edit') !== '1') {
-        try { localStorage.removeItem(DECK_EDIT_DRAFT_KEY); } catch {}
+        try { localStorage.removeItem(storageKey(DECK_EDIT_DRAFT_KEY)); } catch {}
         return null;
       }
       try {
-        const raw = localStorage.getItem(DECK_EDIT_DRAFT_KEY);
+        const raw = localStorage.getItem(storageKey(DECK_EDIT_DRAFT_KEY));
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object' || !parsed.deck) return null;
@@ -3127,7 +3102,7 @@
     }
 
     function clearEditDraft() {
-      try { localStorage.removeItem(DECK_EDIT_DRAFT_KEY); } catch {}
+      try { localStorage.removeItem(storageKey(DECK_EDIT_DRAFT_KEY)); } catch {}
     }
 
     function updateEditModeUi() {
@@ -3146,10 +3121,15 @@
     }
 
     function applyLoadedDeck(data) {
+      const loaded = (data.cards || []).map(name => BASE_CARD_POOL.find(item => matchesCardName(item, name)));
+      if (loaded.some(card => !card)) throw new Error('Este baralho contem cartas desconhecidas. O original foi preservado; atualize o catalogo antes de editar.');
+      const savedLeader = String(data.leaderName || data.leader || '').trim();
+      if (savedLeader && !LEADERS.some(item => matchesCardName(item, savedLeader))) throw new Error('Escolhido desconhecido. O original foi preservado; atualize o catalogo antes de editar.');
       deck = [];
       chosenLeader = null;
       chosenFragImg = data && data.fragImg ? data.fragImg : null;
-      saveAccessoryPrefs(data && data.accessories ? data.accessories : getDefaultAccessoryPrefs());
+      accessoryPrefs = normalizeAccessoryPrefs(data && data.accessories ? data.accessories : getDefaultAccessoryPrefs());
+      refreshAccessoriesButton();
 
       const leaderName = String(data && (data.leaderName || data.leader) || '').trim();
       if (leaderName) {
@@ -3158,11 +3138,7 @@
       }
 
       const cardNames = Array.isArray(data && data.cards) ? data.cards : [];
-      cardNames.forEach(name => {
-        if (deck.length >= 40) return;
-        const card = BASE_CARD_POOL.find(item => matchesCardName(item, name));
-        if (card) deck.push(card);
-      });
+      cardNames.forEach((name, index) => { deck.push(loaded[index]); });
 
       deckNameInput.value = data && data.deckName ? data.deckName : '';
       renderPool();
@@ -3173,13 +3149,18 @@
     function buildDeckPayload(existingDeck) {
       const deckName = (deckNameInput.value || '').trim();
       return {
-        ...(existingDeck && existingDeck._id ? { _id: existingDeck._id } : {}),
+        ...(existingDeck && existingDeck._localSnapshot ? { _localSnapshot: existingDeck._localSnapshot } : {}),
+        ...(existingDeck && (existingDeck._id || existingDeck.remoteId) ? {
+          _id: existingDeck._id || existingDeck.remoteId,
+          _owner: existingDeck._owner,
+          _version: existingDeck._version
+        } : {}),
         deckId: existingDeck && (existingDeck.deckId || existingDeck.id) ? String(existingDeck.deckId || existingDeck.id) : buildDeckId(),
         deckName,
-        leader: chosenLeader.name,
-        leaderName: chosenLeader.name,
-        leaderKey: chosenLeader.key || '',
-        leaderImg: chosenLeader.img,
+        leader: chosenLeader ? chosenLeader.name : '',
+        leaderName: chosenLeader ? chosenLeader.name : '',
+        leaderKey: chosenLeader ? chosenLeader.key || '' : '',
+        leaderImg: chosenLeader ? chosenLeader.img : '',
         cards: deck.map(c => c.name),
         fragImg: chosenFragImg || null,
         accessories: normalizeAccessoryPrefs(accessoryPrefs),
@@ -3311,9 +3292,13 @@
     }
 
     btnSalvar.onclick = async function () {
-      if (!chosenLeader || deck.length !== 40) return;
+      if (!editorReady) return;
+      if (window.MytragorAccount.userId !== editorOwner) {
+        alert('A conta mudou. Copie o codigo ou a lista para preservar suas alteracoes e reabra o editor na conta correta.');
+        return;
+      }
 
-      if (!saveFragmentConfirmed) {
+      if (chosenLeader && deck.length === 40 && !saveFragmentConfirmed) {
         const fragmentChoice = await showFragmentPickModal();
         if (fragmentChoice && fragmentChoice.cancel) return;
         if (!fragmentChoice) return;
@@ -3327,29 +3312,31 @@
         return;
       }
 
-      const all = getSavedDecksLocal();
       let payload = buildDeckPayload(editSession && editSession.mode === 'edit' ? editSession.deck : null);
 
       if (editSession && editSession.mode === 'edit') {
         const choice = await showSaveChoiceModal();
         if (choice === 'cancel') return;
-        if (choice === 'overwrite') {
-          const deckIndex = findDeckIndex(all, editSession.deck);
-          if (deckIndex >= 0) {
-            all[deckIndex] = payload;
-          } else {
-            all.push(payload);
-          }
-        } else {
-          payload = buildDeckPayload(null);
-          all.push(payload);
-        }
+        if (choice !== 'overwrite') payload = buildDeckPayload(null);
       } else {
         payload = buildDeckPayload(null);
-        all.push(payload);
       }
 
-      saveSavedDecksLocal(all);
+      btnSalvar.disabled = true;
+      mobileDeckSave.disabled = true;
+      btnSalvar.textContent = 'Salvando...';
+      try {
+        payload = await window.MytragorAccount.save(payload, editorOwner);
+      } catch (error) {
+        console.error('Falha ao salvar baralho', error);
+        alert(error.message || 'Falha de rede. O baralho continua no editor; tente novamente.');
+        renderDeck();
+        return;
+      } finally {
+        btnSalvar.disabled = false;
+        mobileDeckSave.disabled = false;
+        btnSalvar.textContent = 'Salvar';
+      }
 
       if (editSession && editSession.mode === 'edit') {
         clearEditDraft();
@@ -3357,7 +3344,9 @@
         updateEditModeUi();
       }
 
-      alert(`Baralho salvo: ${payload.deckName || chosenLeader.name}`);
+      editSession = { mode: 'edit', deck: payload };
+      updateEditModeUi();
+      alert(`Baralho salvo${editorOwner ? ' e confirmado na conta' : ' neste navegador'}: ${payload.deckName}`);
       saveFragmentConfirmed = false;
     };
 
@@ -3366,6 +3355,12 @@
     };
 
     btnPlay.onclick = async function () {
+      if (!editorReady || window.MytragorAccount.userId !== editorOwner) {
+        alert('Aguarde a sessao ou reabra o editor na conta correta.');
+        return;
+      }
+      const validationError = window.MytragorDeckShared.validateDeck(buildDeckPayload(null));
+      if (validationError) { alert(validationError); return; }
       if (!chosenLeader || deck.length !== 40) {
         alert('Selecione um líder, um fragmento e complete 40 cartas antes de testar.');
         return;
@@ -3389,7 +3384,14 @@
         fragImg: chosenFragImg || null,
         accessories: normalizeAccessoryPrefs(accessoryPrefs)
       };
-      localStorage.setItem('mytragor_play_deck', JSON.stringify(payload));
+      try {
+        await window.MytragorAccount.validateCosmetics(payload, editorOwner);
+        if (window.MytragorAccount.userId !== editorOwner) throw new Error('A conta mudou. Reabra o editor.');
+        localStorage.setItem(storageKey('mytragor_play_deck'), JSON.stringify(payload));
+      } catch (error) {
+        window.MytragorAccount.report(error);
+        return;
+      }
       window.location.href = openLobbyWithDeck(deckId);
     };
 
@@ -3501,10 +3503,6 @@
     refreshAccessoriesButton();
 
     const linkedDeckCode = new URLSearchParams(window.location.search).get('lista');
-    editSession = linkedDeckCode == null ? readEditDraft() : null;
-    if (editSession && editSession.deck) {
-      applyLoadedDeck(editSession.deck);
-    }
     if (linkedDeckCode != null) {
       const linkedDeck = decodeDeck(linkedDeckCode);
       if (linkedDeck) applyImportedDeck(linkedDeck, { sourceLabel: 'link' });
@@ -3658,11 +3656,29 @@
 
     setupFilterMenus();
     setupFilters();
-    updateEditModeUi();
-    if (!editSession) {
+    window.MytragorDeckShared.accountReady().then(async () => {
+      editorOwner = window.MytragorAccount.userId;
+      const inventory = await window.MytragorAccount.inventory();
+      if (window.MytragorAccount.userId !== editorOwner) throw new Error('A conta mudou. Reabra o editor.');
+      ACCESSORY_GROUPS = ACCESSORY_CATALOG.map(group => ({
+        ...group,
+        options: group.options.filter(option => inventory.some(item => item.category === group.key && item.item_id === option.value))
+      }));
+      editorReady = true;
+      if (linkedDeckCode == null) accessoryPrefs = readAccessoryPrefs();
+      editSession = linkedDeckCode == null ? readEditDraft() : null;
+      if (editSession) applyLoadedDeck(editSession.deck);
+      refreshAccessoriesButton();
+      updateEditModeUi();
       renderPool();
       renderDeck();
-    }
+    }).catch(error => {
+      editorReady = false;
+      btnSalvar.disabled = true;
+      mobileDeckSave.disabled = true;
+      console.error('Falha ao iniciar editor', error);
+      alert(error.message || 'Nao foi possivel restaurar sua sessao.');
+    });
   </script>
 
   <script src="../mobile.js"></script>

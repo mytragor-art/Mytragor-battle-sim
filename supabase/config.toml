@@ -1,0 +1,9 @@
+project_id = "mytragor-sim-local"
+
+[auth.hook.before_user_created]
+enabled = true
+uri = "pg-functions://postgres/public/mytragor_before_user_created"
+
+[auth.hook.custom_access_token]
+enabled = true
+uri = "pg-functions://postgres/public/mytragor_custom_access_token"

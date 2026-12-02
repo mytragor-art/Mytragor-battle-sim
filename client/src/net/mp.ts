@@ -1,5 +1,6 @@
 import * as Colyseus from "colyseus.js";
 import type { CombatPresentation } from "../animations/combatPresentation";
+import { accountAccessToken } from "../account/runtime";
 
 export type MpConfig = { endpoint: string };
 
@@ -31,22 +32,24 @@ export async function connectClient(endpoint: string): Promise<Colyseus.Client> 
 }
 
 export async function joinOrCreateLobby(client: Colyseus.Client, roomId?: string, forceCreate = false): Promise<Colyseus.Room> {
-	if (forceCreate) return client.create("lobby");
-	if (!roomId) return client.joinOrCreate("lobby", { queue: "public" });
-	return client.joinById(roomId);
+	const auth = { accessToken: await accountAccessToken() };
+	if (forceCreate) return client.create("lobby", auth);
+	if (!roomId) return client.joinOrCreate("lobby", { queue: "public", ...auth });
+	return client.joinById(roomId, auth);
 }
 
 export async function createPrivateLobby(client: Colyseus.Client, privateCode: string): Promise<Colyseus.Room> {
-	return client.create("private_lobby", { queue: "private", privateCode });
+	return client.create("private_lobby", { queue: "private", privateCode, accessToken: await accountAccessToken() });
 }
 
 export async function joinPrivateLobby(client: Colyseus.Client, privateCode: string): Promise<Colyseus.Room> {
-	return client.join("private_lobby", { queue: "private", privateCode });
+	return client.join("private_lobby", { queue: "private", privateCode, accessToken: await accountAccessToken() });
 }
 
 export async function joinOrCreateNamedRoom(client: Colyseus.Client, roomName: string, roomId?: string, forceCreate = false): Promise<Colyseus.Room> {
-	if (forceCreate || !roomId) return client.create(roomName);
-	return client.joinById(roomId);
+	const auth = { accessToken: await accountAccessToken() };
+	if (forceCreate || !roomId) return client.create(roomName, auth);
+	return client.joinById(roomId, auth);
 }
 
 export async function joinMatchById(client: Colyseus.Client, matchRoomId: string, options?: Record<string, unknown>): Promise<Colyseus.Room> {

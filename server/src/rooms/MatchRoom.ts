@@ -1,6 +1,7 @@
 /* Responsibility: in-match room only (turn/phase/actions); no lobby setup logic here. */
 
 import { Room, Client } from "colyseus";
+import { requireCosmetic, validateMatchInventory, type InventoryContext } from "../inventory";
 import { randomInt } from "crypto";
 import { findCardDef } from "../game/cardCatalog";
 import { describeClientDiagnostic } from "../utils/clientDiagnostics";
@@ -57,14 +58,10 @@ export class MatchRoom extends Room<MatchState> {
 	private pendingMulligans: Record<Slot, number[] | null> = { p1: null, p2: null };
 	private disconnectTimer: NodeJS.Timeout | null = null;
 	private reconnectingSlots = new Set<Slot>();
+	private inventoryBySlot: Partial<Record<Slot, InventoryContext>> = {};
 
 	private sanitizeDisplayName(name: unknown): string {
 		return String(name || "").trim().slice(0, 18);
-	}
-
-	private sanitizeAvatarId(avatarId: unknown): string {
-		const value = String(avatarId || "").trim();
-		return ["chosen:valbrak", "chosen:katsu", "chosen:leafae", "chosen:ademais", "filiacao:arcana", "filiacao:marcial", "filiacao:religioso", "filiacao:sombras"].includes(value) ? value : "";
 	}
 
 	private safeRun(context: string, fn: () => void, client?: Client) {
@@ -390,9 +387,10 @@ export class MatchRoom extends Room<MatchState> {
 		return reservedSeat;
 	}
 
-	onCreate(options: any) {
+	async onCreate(options: any) {
 		try {
 			this.setState(new MatchState());
+			this.inventoryBySlot = await validateMatchInventory(options || {});
 			this.matchOptions = { p1: options?.p1, p2: options?.p2 };
 			this.state.phase = "INITIATIVE";
 			this.state.game.phase = "INITIATIVE";
@@ -415,7 +413,7 @@ export class MatchRoom extends Room<MatchState> {
 				lobbySessionId,
 				slot: reservation?.slot === "p2" ? "p2" : "p1",
 				displayName: this.sanitizeDisplayName(reservation?.displayName),
-				avatarId: this.sanitizeAvatarId(reservation?.avatarId)
+				avatarId: String(reservation?.avatarId || "")
 			});
 		}
 		this.onMessage("submit_mulligan", (client, msg: { indices?: number[] }) => this.safeRun("submit_mulligan", () => {
@@ -557,8 +555,15 @@ export class MatchRoom extends Room<MatchState> {
 		this.onMessage("set_name", (client, msg: { name?: string; avatarId?: string }) => {
 			const p = this.state.players.get(client.sessionId);
 			if (!p) return;
+			try {
+				if (p.slot !== "p1" && p.slot !== "p2") throw new Error("Jogador sem posicao valida.");
+				requireCosmetic(this.inventoryBySlot[p.slot]?.items || [], "icon", msg?.avatarId);
+			} catch (error) {
+				client.send("error", { message: error instanceof Error ? error.message : "Icone indisponivel." });
+				return;
+			}
 			p.displayName = this.sanitizeDisplayName(msg?.name);
-			p.avatarId = this.sanitizeAvatarId(msg?.avatarId);
+			p.avatarId = String(msg?.avatarId || "");
 			this.publishSpectatorState();
 		});
 

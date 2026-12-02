@@ -2,7 +2,7 @@ const DISPLAY_NAME_KEY = "mytragor.displayName";
 const AVATAR_KEY = "mytragor.avatar";
 export function getDisplayName() {
     try {
-        return localStorage.getItem(DISPLAY_NAME_KEY) || "";
+        return accountStore.initialized ? localStorage.getItem(scopedKey(DISPLAY_NAME_KEY)) || "" : "";
     }
     catch {
         return "";
@@ -11,7 +11,7 @@ export function getDisplayName() {
 export function setDisplayName(name) {
     const value = String(name || "").trim();
     try {
-        localStorage.setItem(DISPLAY_NAME_KEY, value);
+        localStorage.setItem(scopedKey(DISPLAY_NAME_KEY), value);
     }
     catch {
         // no-op
@@ -19,7 +19,7 @@ export function setDisplayName(name) {
 }
 export function clearDisplayName() {
     try {
-        localStorage.removeItem(DISPLAY_NAME_KEY);
+        localStorage.removeItem(scopedKey(DISPLAY_NAME_KEY));
     }
     catch {
         // no-op
@@ -27,9 +27,10 @@ export function clearDisplayName() {
 }
 export function getAvatarId() {
     try {
-        return localStorage.getItem(AVATAR_KEY) || "";
+        return accountStore.initialized ? localStorage.getItem(scopedKey(AVATAR_KEY)) || "" : "";
     }
     catch {
         return "";
     }
 }
+import { accountStore, scopedKey } from "../account/runtime";

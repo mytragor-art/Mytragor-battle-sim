@@ -722,14 +722,14 @@
 	</div>
 
 	<script src="../cards/cartas.js?v=2026-05-17-2"></script>
-	<script src="./deckShared.js?v=2026-11-25-2"></script>
+	<script src="./deckShared.js?v=2026-12-02-1"></script>
+	<script type="module" src="/static/account.js"></script>
 	<script src="./deckCode.js?v=2026-11-25-1"></script>
 	<script src="./deckCharts.js?v=2026-11-25-1"></script>
 	<script src="../mobile.js"></script>
 	<script>
 const {
 	CARD_BACK_IMAGE,
-	deleteDeckFromFirestoreLocal,
 	encodeDeck,
 	getCardImg,
 	getDeckKey,
@@ -997,7 +997,7 @@ function renderDeckDetail(deck) {
 		const summary = document.getElementById('detailSummary');
 		summary.innerHTML = '';
 		summary.appendChild(createPill('cartas', (deck.cards || []).length));
-		summary.appendChild(createPill('líder', '1'));
+		summary.appendChild(createPill('líder', deck.leaderName || deck.leader ? '1' : '0'));
 		if (deck.fragImg) summary.appendChild(createPill('fragmento', 'Visual'));
 		if (deck._id) summary.appendChild(createPill('backup', 'Nuvem'));
 
@@ -1005,14 +1005,25 @@ function renderDeckDetail(deck) {
 
 		const actions = document.getElementById('detailActions');
 		actions.innerHTML = '';
-		actions.appendChild(createActionButton(deck._id ? 'Duplicar e editar' : 'Editar', 'isMuted', () => {
+		actions.appendChild(createActionButton('Editar', 'isMuted', () => {
 			openDeckInEditor(deck);
 		}));
-		actions.appendChild(createActionButton('Jogar', '', () => {
+		actions.appendChild(createActionButton('Jogar', '', async () => {
+			const validationError = window.MytragorDeckShared.validateDeck(deck);
+			if (validationError) {
+				alert(validationError);
+				return;
+			}
 			const playDeckId = deck.deckId || deck._id || getDeckKey(deck);
 			try {
-				localStorage.setItem('mytragor_play_deck', JSON.stringify({
+				const owner = deck._owner || null;
+				await window.MytragorAccount.validateCosmetics(deck, owner);
+				if (window.MytragorAccount.userId !== owner) throw new Error('A conta mudou. Atualize a lista.');
+				localStorage.setItem(window.MytragorAccount.key('mytragor_play_deck'), JSON.stringify({
 					deckId: playDeckId,
+					_id: deck._id,
+					_owner: deck._owner,
+					_version: deck._version,
 					deckName: deck.deckName || '',
 					leader: deck.leaderName || deck.leader || '',
 					leaderName: deck.leaderName || deck.leader || '',
@@ -1022,7 +1033,10 @@ function renderDeckDetail(deck) {
 					fragImg: deck.fragImg || null,
 					accessories: deck.accessories || null
 				}));
-			} catch (e) {}
+			} catch (error) {
+				window.MytragorAccount.report(error);
+				return;
+			}
 			window.location.href = openLobbyWithDeck(playDeckId);
 		}));
 		actions.appendChild(createActionButton('Copiar lista', 'isMuted', () => {
@@ -1053,28 +1067,8 @@ function renderDeckDetail(deck) {
 		}));
 		actions.appendChild(createActionButton('Excluir', 'isDanger', async () => {
 			if (!confirm('Excluir este baralho salvo?')) return;
-			if (deck._id) {
-				const ok = await deleteDeckFromFirestoreLocal(deck._id).catch(() => false);
-				if (!ok) {
-					alert('Falha ao deletar no servidor; verifique conexão.');
-					return;
-				}
-				try {
-					const allLocal = JSON.parse(localStorage.getItem('mytragor_decks') || '[]');
-					const idx = allLocal.findIndex(x => x._id === deck._id || (x.deckName === deck.deckName && x.leader === deck.leader));
-					if (idx >= 0) {
-						allLocal.splice(idx, 1);
-						localStorage.setItem('mytragor_decks', JSON.stringify(allLocal));
-					}
-				} catch (e) {}
-			} else {
-				const all = JSON.parse(localStorage.getItem('mytragor_decks') || '[]');
-				const realIdx = all.findIndex(x => (x.deckName === deck.deckName && x.leader === deck.leader) || (x.leaderName === deck.leaderName && x.deckName === deck.deckName));
-				if (realIdx >= 0) {
-					all.splice(realIdx, 1);
-					localStorage.setItem('mytragor_decks', JSON.stringify(all));
-				}
-			}
+			try { await window.MytragorAccount.remove(deck); }
+			catch (error) { window.MytragorAccount.report(error); return; }
 			await renderDecks();
 		}));
 
@@ -1098,7 +1092,11 @@ function syncActiveDeck(decks) {
 }
 
 async function renderDecks() {
-	const decks = await getSavedDecks();
+	document.getElementById('deckCount').textContent = 'Carregando baralhos...';
+	const decks = await getSavedDecks().catch(error => {
+		document.getElementById('deckCount').textContent = 'Falha ao carregar baralhos';
+		throw error;
+	});
 	const q = (document.getElementById('searchDecks') && document.getElementById('searchDecks').value || '').toLowerCase().trim();
 	const filtered = q ? decks.filter(deck => (`${getDeckName(deck)} ${getLeaderName(deck)}`).toLowerCase().includes(q)) : decks;
 	deckState.all = decks;
@@ -1109,7 +1107,14 @@ async function renderDecks() {
 	renderDeckDetail(activeDeck);
 }
 
-renderDecks();
+renderDecks().catch(console.error);
+window.addEventListener('mytragor:account-change', () => {
+	deckState.all = [];
+	deckState.filtered = [];
+	renderDeckList([]);
+	showEmptyState();
+	renderDecks().catch(console.error);
+});
 
 const search = document.getElementById('searchDecks');
 if (search) search.addEventListener('input', () => { renderDecks(); });

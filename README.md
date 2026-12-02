@@ -2,6 +2,13 @@
 
 Simulador multiplayer com frontend em Vite + TypeScript e backend em Colyseus + Express.
 
+## Contas e baralhos (Supabase, etapa 1)
+
+Cadastro/login por e-mail, recuperação de senha, apelido e baralhos por conta:
+veja [configuração, migração segura e checklist de validação](supabase/README.md).
+O modo visitante continua disponível sem Supabase. Configuração e validação no
+projeto remoto de São Paulo são obrigatórias antes de publicar esta integração.
+
 ## Ambientes
 
 O projeto foi preparado para trabalhar com dois ambientes:
