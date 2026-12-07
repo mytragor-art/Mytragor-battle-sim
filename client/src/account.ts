@@ -1,5 +1,6 @@
 import { accountReady, accountStore, accountsRelease, completePasswordRecovery, hasAccountSession, recoveringPassword, releaseMessage, reportAccountError, scopedKey, supabase } from "./account/runtime";
 import type { DeckDocument, InventoryItem } from "./account/store";
+import { checkedNickname, MAX_CLOUD_DECKS } from "./account/store";
 
 type AvatarOption = { id: string; label: string; img: string; kind: "chosen" | "filiacao" };
 type AccessoryGroup = { key: string; title: string; description: string; options: { value: string; label: string; description: string; thumb?: string }[] };
@@ -85,6 +86,8 @@ if (!root && (location.pathname === "/" || location.pathname === "/index.html"))
 		<p class="panel-copy">Acesse sua conta ou crie uma para guardar seus baralhos.</p>
 		<label>E-mail <input id="email" type="email" autocomplete="email" required maxlength="254"></label>
 		<label>Senha <input id="password" type="password" autocomplete="current-password"></label>
+		<label>Apelido para criar conta <input id="signup-nickname" maxlength="18" autocomplete="nickname"></label>
+		<p class="hint">Obrigat&oacute;rio somente no cadastro. Exclusivo, com at&eacute; 18 caracteres; mai&uacute;sculas, acentos e espa&ccedil;os extras n&atilde;o criam outro apelido.</p>
 		<div class="actions auth-actions">
 			<button class="primary" name="action" value="login">Entrar</button>
 			<button name="action" value="signup">Criar conta</button>
@@ -106,8 +109,8 @@ if (!root && (location.pathname === "/" || location.pathname === "/index.html"))
 					<p class="hint">Clique no &iacute;cone para trocar.</p></div>
 			</div>
 			<fieldset id="profile-fields" disabled>
-				<label>Seu apelido <input id="nickname" maxlength="18" autocomplete="nickname"></label>
-				<p class="hint">Este &eacute; o apelido da sua conta, separado do nome de visitante.</p>
+				<label>Seu apelido <input id="nickname" maxlength="18" autocomplete="nickname" required></label>
+				<p class="hint">Apelido exclusivo da conta, separado do nome de visitante. Mai&uacute;sculas e acentos n&atilde;o diferenciam apelidos.</p>
 				<input id="avatar-value" type="hidden">
 				<h3>Meu invent&aacute;rio</h3>
 				<p class="hint">Abra uma categoria para ver os itens dispon&iacute;veis na sua conta.
@@ -125,12 +128,14 @@ if (!root && (location.pathname === "/" || location.pathname === "/index.html"))
 			<p class="eyebrow">Sua biblioteca</p>
 			<h2>Seus baralhos</h2>
 			<p class="panel-copy">Os baralhos da conta ficam dispon&iacute;veis nos dispositivos em que voc&ecirc; entrar.</p>
+			<p class="hint">At&eacute; ${MAX_CLOUD_DECKS} baralhos na nuvem por conta. O modo visitante continua usando seus baralhos locais.</p>
 			<a class="button-link" href="/ui/decks_salvos.html">Ver meus baralhos</a>
 			<hr>
 			<h3>Importar deste navegador</h3>
 			<p id="import-info" class="hint"></p>
 			<p class="hint">A importa&ccedil;&atilde;o &eacute; opcional e envia c&oacute;pias para a conta acima.
 				Os originais locais n&atilde;o s&atilde;o apagados. Repetir n&atilde;o duplica nem substitui c&oacute;pias anteriores.</p>
+			<p class="hint">Se n&atilde;o couberem todos, voc&ecirc; pode usar os c&oacute;digos dos baralhos para importar individualmente as listas desejadas no montador.</p>
 			<button id="import" type="button">Importar baralhos locais</button>
 			<hr>
 			<p class="hint">Vai usar outra conta? Saia apenas deste dispositivo.</p>
@@ -249,7 +254,8 @@ if (!root && (location.pathname === "/" || location.pathname === "/index.html"))
 			"Email rate limit exceeded": "Limite de envio de e-mails atingido. Aguarde antes de tentar novamente.",
 			"email rate limit exceeded": "Limite de envio de e-mails atingido. Aguarde antes de tentar novamente.",
 			"Failed to fetch": "Sem conexao. Nada foi confirmado; tente novamente.",
-			"User already registered": "Este e-mail ja tem cadastro. Entre ou recupere a senha."
+			"User already registered": "Este e-mail ja tem cadastro. Entre ou recupere a senha.",
+			"Database error saving new user": "O banco nao confirmou o cadastro. Tente novamente; se o apelido acabou de ser reservado, escolha outro."
 		};
 		return translations[message] || `Nao foi possivel concluir: ${message}`;
 	}
@@ -358,7 +364,8 @@ if (!root && (location.pathname === "/" || location.pathname === "/index.html"))
 				show("Login confirmado. Abrindo o simulador...");
 				location.assign("/index.html");
 			} else if (action === "signup") {
-				const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: callbackUrl() } });
+				const nickname = checkedNickname(element<HTMLInputElement>("signup-nickname").value);
+				const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: callbackUrl(), data: { nickname } } });
 				if (error) throw error;
 				show("Solicitacao recebida. Verifique seu e-mail e confirme o cadastro antes de entrar.");
 			} else if (action === "reset") {

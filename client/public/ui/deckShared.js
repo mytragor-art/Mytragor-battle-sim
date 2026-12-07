@@ -10,7 +10,7 @@
 
 	const CARD_BACK_IMAGE = "layout-background.ai.png";
 	const DECK_EDIT_DRAFT_KEY = "mytragor_deck_edit_draft";
-	const ASSET_CACHE_VERSION = "2026-11-16-1";
+	const ASSET_CACHE_VERSION = "2026-12-04-ranza-1";
 
 	function accountReady() {
 		if (global.MytragorAccount) return global.MytragorAccount.ready;

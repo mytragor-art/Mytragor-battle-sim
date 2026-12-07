@@ -63,7 +63,7 @@ function isWarriorCard(card) {
     return normalizeKeyword(String(card?.classe || "")) === "guerreiro";
 }
 function isRanzaAlly(card) {
-    return !!card && Number(card.cost ?? 0) <= 4;
+    return !!card && Number(card.cost ?? 0) <= 3;
 }
 export function canAttackCard(runtime, side, card) {
     if (!isBattlePhase(runtime.state))

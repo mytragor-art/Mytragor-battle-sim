@@ -77,7 +77,7 @@ const CARD_DEFS = [
     effectA: 'ranza_shadow_archer',
     effectB: 'ranza_shadow_archer_draw',
     effect: 'ranza_shadow_archer',
-    text: '• Aliados, custo 4 ou menos, do seu lado do campo,\npodem atacar inimigos que estejam dispostos.\n\n• 1 vez por turno, quando 1 Aliado, custo 4 ou menos, do\nseu lado do campo, derrotar um Aliado do Oponente em\ncombate e enviá-lo para o cemitério, compre 1 carta.'
+    text: '• Aliados, custo 3 ou menos, do seu lado do campo,\npodem atacar inimigos que estejam dispostos.\n\n• 1 vez por turno, quando 1 Aliado, custo 3 ou menos, do\nseu lado do campo, derrotar um Aliado do Oponente em\ncombate e enviá-lo para o cemitério, compre 1 carta.'
   },
     // Nota: recebeu stats padrão para ser alvo de ataques/efeitos.
   // Exemplos de outras cartas (adicione todas as cartas reais aqui)

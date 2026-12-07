@@ -151,6 +151,11 @@ export function getCardDefs(): CardDef[] {
 	return cache;
 }
 
+export function getCardLookupEntries(): readonly { alias: string; card: CardDef }[] {
+	getCardDefs();
+	return [...lookup].map(([alias, card]) => ({ alias, card }));
+}
+
 export function findCardDef(cardId: string): CardDef | undefined {
 	getCardDefs();
 	const raw = String(cardId || "");

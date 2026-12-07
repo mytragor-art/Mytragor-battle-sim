@@ -1,15 +1,16 @@
 import { resolveServerEndpoint, resolveHttpBase } from './config/runtime';
 
-type Counter = { name: string; decks: number; copies: number; plays: number };
+type RankedCard = { name: string };
 type Mode = 'all' | 'pvp' | 'solo' | 'ai';
 type Stats = {
   updatedAt: string;
   days: number;
   mode: Mode;
-  decks: number;
+  empty: boolean;
   storage: { persistentConfigured: boolean; healthy: boolean };
-  leaders: Counter[];
-  cards: Counter[];
+  leaders: RankedCard[];
+  cards: RankedCard[];
+  cardsByPlays: RankedCard[];
 };
 
 function element<T extends HTMLElement>(id: string): T {
@@ -29,14 +30,10 @@ const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyl
 let current: Stats | null = null;
 let active: AbortController | null = null;
 
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-}
-
-function isCounter(value: unknown): value is Counter {
+function isRankedCard(value: unknown): value is RankedCard {
   if (!value || typeof value !== 'object') return false;
   const row = value as Record<string, unknown>;
-  return typeof row.name === 'string' && isCount(row.decks) && isCount(row.copies) && isCount(row.plays);
+  return typeof row.name === 'string' && Object.keys(row).every(key => key === 'name');
 }
 
 function isStats(value: unknown): value is Stats {
@@ -46,13 +43,13 @@ function isStats(value: unknown): value is Stats {
   return typeof data.updatedAt === 'string' && Number.isFinite(Date.parse(data.updatedAt))
     && [7, 30, 90].includes(data.days as number)
     && ['all', 'pvp', 'solo', 'ai'].includes(data.mode as string)
-    && isCount(data.decks) && !!storage && typeof storage.persistentConfigured === 'boolean'
+    && Object.keys(data).every(key => ['updatedAt', 'days', 'mode', 'empty', 'storage', 'leaders', 'cards', 'cardsByPlays'].includes(key))
+    && typeof data.empty === 'boolean' && !!storage && typeof storage.persistentConfigured === 'boolean'
     && typeof storage.healthy === 'boolean'
-    && Array.isArray(data.leaders) && data.leaders.every(isCounter)
-    && Array.isArray(data.cards) && data.cards.every(isCounter);
+    && [data.leaders, data.cards, data.cardsByPlays].every(rows => Array.isArray(rows) && rows.length <= 10 && rows.every(isRankedCard));
 }
 
-function renderRows(id: string, rows: Counter[]) {
+function renderRows(id: string, rows: RankedCard[]) {
   const fragment = document.createDocumentFragment();
   for (const [index, row] of rows.slice(0, 10).entries()) {
     const tr = document.createElement('tr');
@@ -70,8 +67,7 @@ function renderRows(id: string, rows: Counter[]) {
 function renderCards() {
   if (!current) return;
   const key = sort.value === 'plays' ? 'plays' : 'decks';
-  const rows = [...current.cards].sort((a, b) => b[key] - a[key]
-    || b.decks - a.decks || b.plays - a.plays || a.name.localeCompare(b.name, 'pt-BR'));
+  const rows = key === 'plays' ? current.cardsByPlays : current.cards;
   renderRows('cards', rows);
   element('cards-caption').textContent = key === 'plays'
     ? 'Top 10 por jogadas resolvidas, sem exibir quantidades.' : 'Top 10 por presença nos baralhos, sem exibir quantidades.';
@@ -83,11 +79,10 @@ function render(data: Stats) {
   element('updated').textContent = `${modeLabel} · ${data.days} dias · Atualizado em ${dateTime.format(new Date(data.updatedAt))}`;
   element('durability-warning').hidden = data.storage.persistentConfigured;
   element('health-warning').hidden = data.storage.healthy;
-  element('empty').hidden = data.decks !== 0 || data.leaders.length !== 0 || data.cards.length !== 0;
+  element('empty').hidden = !data.empty;
   element('leaders-empty').hidden = data.leaders.length !== 0;
   element('cards-empty').hidden = data.cards.length !== 0;
-  const leaders = [...data.leaders].sort((a, b) => b.decks - a.decks || a.name.localeCompare(b.name, 'pt-BR'));
-  renderRows('leaders', leaders);
+  renderRows('leaders', data.leaders);
   renderCards();
   snapshot.hidden = false;
 }

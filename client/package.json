@@ -6,6 +6,8 @@
 		"test:accounts": "node scripts/account-smoke.mjs",
 		"test:inventory": "node scripts/inventory-smoke.mjs",
 		"test:releases": "node scripts/release-smoke.mjs",
+		"test:database-stats": "node scripts/database-stats-smoke.mjs",
+		"test:account-limits": "node scripts/account-limits-smoke.mjs",
 		"smoke:usage-live": "node scripts/usage-live-smoke.mjs",
 		"smoke:deck-insights": "node scripts/deck-insights-smoke.mjs",
 		"smoke:deck-codes": "node scripts/deck-code-smoke.mjs",

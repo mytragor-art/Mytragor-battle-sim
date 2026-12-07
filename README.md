@@ -6,8 +6,16 @@ Simulador multiplayer com frontend em Vite + TypeScript e backend em Colyseus + 
 
 Cadastro/login por e-mail, recuperação de senha, apelido e baralhos por conta:
 veja [configuração, migração segura e checklist de validação](supabase/README.md).
+Cadastro exige apelido exclusivo, ignorando caixa, acentos e espaços extras.
+Cada conta pode guardar até 15 baralhos na nuvem; o limite não se aplica ao modo local.
 O modo visitante continua disponível sem Supabase. Configuração e validação no
 projeto remoto de São Paulo são obrigatórias antes de publicar esta integração.
+
+**Estado em 04/12/2026:** calendário, hooks Auth, estatísticas e limite de contas
+aplicados no Supabase autorizado e testes reais A/B concluídos. A publicação foi
+adiada por decisão do responsável para uma janela sem partidas. Não houve push
+nem merge; Vercel/Railway continuam no commit `e62076d`. O botão do site ainda
+não acompanha o calendário até a publicação da versão nova.
 
 ## Ambientes
 
@@ -115,6 +123,24 @@ Isso evita que a grade do deckbuilder e de decks salvos fique com thumbs antigas
 Para atualizar somente as miniaturas dos equipamentos, execute `npm.cmd run assets:thumbs -- --folders equip` na pasta `client`.
 Ao substituir artes mantendo os nomes, atualize também `ASSET_CACHE_VERSION` no jogo (`client/src/pages/game.ts` e `game.js`)
 e em `client/public/ui/deckShared.js`, junto da versão desse script em `deckbuilder.html` e `decks_salvos.html`, para invalidar o cache do navegador.
+
+## Ranza: revisão de balanceamento
+
+As duas habilidades de Ranza beneficiam apenas aliados de **custo 3 ou menos**.
+Aliados de custo 4 ou mais não podem atacar inimigos dispostos por esse efeito e
+não ativam sua compra de carta, mesmo ao derrotar um inimigo exaurido.
+A compra continua limitada a uma vez por turno e exige enviar o aliado derrotado
+ao cemitério; fichas que desaparecem não a ativam. A IA usa o mesmo limite.
+A arte e sua miniatura acompanham essa revisão; baralhos salvos mantêm seus IDs.
+
+Validação: `npm.cmd --prefix server run build`, seguida de
+`npm.cmd --prefix client run smoke:ranza-combat` e
+`npm.cmd --prefix client run smoke:ranza-engine`.
+
+Se o backend local estiver executando `node dist/index.js`, o build sozinho
+nao atualiza as regras carregadas nesse processo. Depois de encerrar as partidas
+locais, reinicie esse backend e teste uma nova partida pelo endereco local.
+Isso nao atualiza o servidor publicado.
 
 ## Combate: Interpor e Desafio
 
@@ -246,11 +272,40 @@ Abra `/stats.html` no frontend ou use o link **Estatísticas** na página inicia
 O painel consulta o backend configurado em `VITE_SERVER_URL` e não usa eventos pagos da Vercel.
 
 - Escolhidos: participações em partidas que chegaram à abertura do mulligan.
-- Cartas nos baralhos: uma ocorrência por carta diferente em cada baralho; cópias são exibidas separadamente.
+- Cartas nos baralhos: uma ocorrência por carta diferente em cada participação.
 - Jogadas: cartas resolvidas da mão que emitem `card_played`, inclusive gratuitas. Não inclui tokens gerados nem reações que só emitem `effect_log`.
 - Filtros: PvP (os dois jogadores), Solo (humano), IA (oponente solo), ou todos; últimos 7, 30 ou 90 dias UTC.
-- Sem histórico retroativo, nomes de jogadores, nomes/IDs de baralhos, IPs, sessões ou listas de partidas armazenados. O ranking agregado é público e somente leitura.
-- Reconexões e espectadores não contam novamente. Não há polling no painel. Gravações são agrupadas a cada 5 segundos; uma parada abrupta pode perder o último lote.
+- Público: somente nomes das primeiras 10 posições por categoria, sem contagens, cópias ou taxa de vitória, inclusive na resposta da API. Não há polling no painel.
+- Reconexões e espectadores não contam novamente. Não há histórico retroativo de vitórias.
+
+### Estatísticas no Supabase — banco pronto, publicação pendente
+
+`MYTRAGOR_STATS_BACKEND=file` continua sendo o padrão. O modo `supabase` permite
+consultas administrativas de cartas nas listas salvas, presenças/cópias/jogadas em
+partidas, Escolhidos, vitórias/derrotas/empates, tamanho da amostra e win rate.
+PvP, humano solo e IA ficam separados. Dados completos não são enviados à página pública.
+
+As listas salvas incluem rascunhos e representam o estado atual, não partidas.
+Os fatos das partidas são snapshots independentes produzidos pelo servidor:
+edição/exclusão posterior do baralho não muda o histórico. Não incluem conta,
+nome do jogador/baralho, IP, sessão, token ou identificação da sala.
+Só resultados finais entram no denominador do win rate; abandonos e partidas
+sem resultado não viram derrotas artificiais. Não é uma classificação competitiva.
+
+Veja [migração, segurança e ativação controlada](supabase/README.md#estatísticas-no-banco-publicação-pendente)
+e [consultas administrativas prontas](supabase/statistics-reports.sql).
+Migrações e catálogo aplicados em São Paulo. Variáveis de produção preparadas
+sem deploy; o backend online ainda é a versão antiga e não usa o banco de estatísticas.
+Nenhum serviço pago ou volume novo foi criado. A fila não confirmada em disco
+efêmero pode ser perdida num redeploy; registros já confirmados ficam no Supabase.
+Cliente e backend precisam ser publicados coordenadamente pela mudança do contrato público.
+
+Teste isolado, sem conexão com o banco hospedado:
+
+```bash
+npm.cmd --prefix server run build
+npm.cmd --prefix client run test:database-stats
+```
 
 ### Persistência no Railway — configuração necessária em produção
 
@@ -260,7 +315,11 @@ O coletor usa automaticamente `RAILWAY_VOLUME_MOUNT_PATH`, ou defina `USAGE_STAT
 Somente configurar a variável **não cria um volume**. O painel avisa quando o caminho persistente não está configurado ou houve erro de armazenamento.
 Sem configuração, desenvolvimento local usa `server/.data/usage-stats.json` (quando iniciado pelo script do servidor), ignorado pelo Git.
 
-Este armazenamento é para **uma única instância do backend**, não múltiplas réplicas escrevendo o mesmo arquivo. Para escalar, migrar para banco compartilhado.
+Em modo `file`, gravações são agrupadas a cada 5 segundos; uma parada abrupta pode perder o último lote.
+Esse armazenamento é para **uma única instância do backend**, não múltiplas réplicas escrevendo o mesmo arquivo.
+Em modo `supabase`, partidas confirmadas ficam no banco compartilhado. A fila local de
+reenvio também precisa de disco persistente e caminho exclusivo por instância;
+ela é escrita assincronamente, não garante sobreviver a uma queda anterior à escrita.
 Nenhuma infraestrutura paga é provisionada pelo código; confirme a disponibilidade e custo de volumes no plano do seu provedor.
 
 API pública: `GET /usage-stats?mode=solo&days=30` (sem rota pública de escrita).

@@ -10,6 +10,13 @@ type Data = { version: 1; days: Record<string, Partial<Record<Mode, Bucket>>> };
 const MODES: Mode[] = ["pvp", "solo", "ai"];
 const DAY = 86_400_000;
 
+export function usageCard(id: string) {
+	const def = findCardDef(id);
+	if (!def) return null;
+	const key = `c_${String(def.key || def.name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")}`;
+	return { key, name: def.name, kind: def.kind, img: def.img || "" };
+}
+
 function validData(value: any): value is Data {
 	const object = (item: any) => item && typeof item === "object" && !Array.isArray(item);
 	const count = (item: any) => Number.isSafeInteger(item) && item >= 0;
@@ -59,27 +66,19 @@ export class UsageStatsStore {
 		return daily[mode] ||= { decks: 0, leaders: {}, cards: {} };
 	}
 
-	private card(id: string) {
-		const def = findCardDef(id);
-		if (!def) return null;
-		// Stable catalog keys only: no player text, room IDs or deck names.
-		const key = `c_${String(def.key || def.name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")}`;
-		return { key, name: def.name, kind: def.kind, img: def.img || "" };
-	}
-
 	private counter(target: Record<string, Counter>, card: { key: string; name: string }) {
 		return target[card.key] ||= { name: card.name, decks: 0, copies: 0, plays: 0 };
 	}
 
 	recordDeck(mode: Mode, leaderId: string, cards: string[]) {
-		const leader = this.card(leaderId);
+		const leader = usageCard(leaderId);
 		if (!leader || !["leader", "chosen"].includes(leader.kind || "")) return;
 		const bucket = this.bucket(mode);
 		bucket.decks++;
 		this.counter(bucket.leaders, leader).decks++;
 		const seen = new Set<string>();
 		for (const id of cards.slice(0, 100)) {
-			const card = this.card(id);
+			const card = usageCard(id);
 			if (!card || ["leader", "chosen", "fragment"].includes(card.kind || "") || /\/tokens\//i.test(card.img)) continue;
 			const counter = this.counter(bucket.cards, card);
 			counter.copies++;
@@ -90,7 +89,7 @@ export class UsageStatsStore {
 	}
 
 	recordPlay(mode: Mode, cardId: string) {
-		const card = this.card(cardId);
+		const card = usageCard(cardId);
 		if (!card || ["leader", "chosen", "fragment"].includes(card.kind || "") || /\/tokens\//i.test(card.img)) return;
 		this.counter(this.bucket(mode).cards, card).plays++;
 		this.changed();

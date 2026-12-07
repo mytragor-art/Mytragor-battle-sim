@@ -9,7 +9,7 @@ const source = await readFile(new URL("../src/account/store.ts", import.meta.url
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const module = { exports: {} };
 vm.runInNewContext(compiled, { exports: module.exports, crypto, TextEncoder, console });
-const { AccountStore, FREE_COSMETICS } = module.exports;
+const { AccountStore, FREE_COSMETICS, checkedNickname, MAX_CLOUD_DECKS } = module.exports;
 const avatarContext = { window: {} };
 vm.runInNewContext(await readFile(new URL("../public/ui/profileAvatars.js", import.meta.url), "utf8"), avatarContext);
 vm.runInNewContext(await readFile(new URL("../public/ui/accessoryCatalog.js", import.meta.url), "utf8"), avatarContext);
@@ -282,10 +282,13 @@ try {
 	const many = Array.from({ length: 55 }, (_, index) => ({ deckId: `batch-${index}`, cards: [], deckName: `Batch ${index}` }));
 	storage.setItem("mytragor_decks", JSON.stringify(many));
 	storage.removeItem("mytragor_play_deck");
-	assert.equal(await store.importLocal(), 55);
-	assert.equal(await store.importLocal(), 55);
-	assert.equal((await store.list()).length, 57, "Batched import stays idempotent");
+	await assert.rejects(store.importLocal(), /limite de 15/);
+	assert.equal((await store.list()).length, 2, "Over-limit import does not partially import");
 	assert.equal(storage.getItem("mytragor_decks"), JSON.stringify(many));
+	storage.setItem("mytragor_decks", JSON.stringify(many.slice(0, 13)));
+	assert.equal(await store.importLocal(), 13);
+	assert.equal(await store.importLocal(), 13);
+	assert.equal((await store.list()).length, 15, "Import fills the cloud quota and stays idempotent at the limit");
 	storage.setItem("mytragor_decks", originalBytes);
 	storage.setItem("mytragor_play_deck", JSON.stringify(original[1]));
 	assert.equal(reported.length, 0);
@@ -298,6 +301,8 @@ try {
 	await assert.rejects(store.save({ ...legacy, deckName: "Desatualizado" }, null), /Conflito local/);
 	await store.remove(localSaved);
 	assert.equal(JSON.parse(storage.getItem("mytragor_decks")).length, 0);
+	for (let i = 0; i < 16; i++) await store.save({ deckId: `guest-${i}`, cards: [] }, null);
+	assert.equal(store.readDecks().length, 16, "The 15-deck cloud quota never limits guest decks");
 	storage.setItem("mytragor_decks", originalBytes);
 	console.log("PASS Guest: legacy decks without IDs can be edited/deleted, stale local edits are rejected.");
 
@@ -330,12 +335,13 @@ try {
 	const accountCompiled = ts.transpileModule(accountSource.replaceAll("import.meta.env", "__env"), {
 		compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
 	}).outputText;
-	async function accountPage(action, { signedIn = false, recoveringPassword = false, loginError = null, switchDuringProfileRead = false, hasAccountRoot = true, pagePath = "/account.html", initialAvatar = "chosen:valbrak", selectedAvatar = "chosen:katsu", profileSaveError = null, changeBeforeProfileSave = false, inventoryItems = FREE_COSMETICS, inventoryError = null, releaseEnabled = true } = {}) {
+	async function accountPage(action, { signedIn = false, recoveringPassword = false, loginError = null, switchDuringProfileRead = false, hasAccountRoot = true, pagePath = "/account.html", initialAvatar = "chosen:valbrak", selectedAvatar = "chosen:katsu", profileSaveError = null, changeBeforeProfileSave = false, inventoryItems = FREE_COSMETICS, inventoryError = null, releaseEnabled = true, signupNickname = " Novo Jogador " } = {}) {
 		const elements = new Map();
 		const redirects = [];
 		const errors = [];
 		const links = [];
 		const savedProfiles = [];
+		const signups = [];
 		const listeners = new Map();
 		const browserWindow = {
 			dispatchEvent(event) { for (const listener of listeners.get(event.type) || []) listener(event); },
@@ -356,6 +362,8 @@ try {
 			return elements.get(id);
 		};
 		const runtime = {
+			checkedNickname,
+			MAX_CLOUD_DECKS,
 			accountReady: Promise.resolve(),
 			hasAccountSession: () => signedIn,
 			accountsRelease: {
@@ -392,7 +400,7 @@ try {
 			supabase: { auth: {
 				getSession: async () => ({ data: { session: signedIn ? { user: { email: "test@example.invalid" } } : null }, error: null }),
 				signInWithPassword: async () => ({ error: loginError }),
-				signUp: async () => ({ error: null }),
+				signUp: async options => { signups.push(options); return { error: null }; },
 				resetPasswordForEmail: async () => ({ error: null }),
 				resend: async () => ({ error: null }),
 				updateUser: async () => ({ error: null })
@@ -412,6 +420,7 @@ try {
 		await new Promise(setImmediate);
 		element("email").value = "test@example.invalid";
 		element("password").value = "test-password";
+		element("signup-nickname").value = signupNickname;
 		if (action === "profile") {
 			if (selectedAvatar !== null) {
 				element("inventory-avatar-open").onclick();
@@ -428,7 +437,7 @@ try {
 			element("auth-form").onsubmit({ preventDefault() {}, submitter: { value: action } });
 		}
 		await new Promise(setImmediate);
-		return { redirects, elements, errors, links, savedProfiles, browserWindow, runtime, bridgeInitialized: Boolean(browserWindow.MytragorAccount) };
+		return { redirects, elements, errors, links, savedProfiles, signups, browserWindow, runtime, bridgeInitialized: Boolean(browserWindow.MytragorAccount) };
 	}
 	assert.deepEqual((await accountPage("login")).redirects, ["/index.html"], "Successful login opens the simulator");
 	const scheduled = await accountPage(null, { releaseEnabled: false });
@@ -436,6 +445,10 @@ try {
 	assert.equal(scheduled.elements.get("early-access").hidden, false);
 	assert.match(scheduled.elements.get("release-status").textContent, /20\/12\/2026/);
 	assert.deepEqual((await accountPage("signup", { releaseEnabled: false })).redirects, []);
+	assert.equal((await accountPage("signup")).signups[0].options.data.nickname, "Novo Jogador");
+	const emptyNickname = await accountPage("signup", { signupNickname: "   " });
+	assert.equal(emptyNickname.signups.length, 0);
+	assert.match(emptyNickname.elements.get("account-status").textContent, /apelido de 1 a 18/);
 	assert.deepEqual((await accountPage("login", { releaseEnabled: false })).redirects, [], "A successful Auth response alone cannot bypass the release gate");
 	const failedLogin = await accountPage("login", { loginError: { message: "Invalid login credentials" } });
 	assert.deepEqual(failedLogin.redirects, [], "Failed login stays on the account page");

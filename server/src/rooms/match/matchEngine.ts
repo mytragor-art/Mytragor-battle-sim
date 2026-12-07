@@ -1306,7 +1306,7 @@ function hasRanzaLowCostAllyException(state: MatchState, slot: Slot, attackerId:
 		|| normalizeLoose(String(leaderDef?.key || "")) === "ranza"
 		|| normalizeLoose(String(leaderDef?.name || owner.leaderId || "")).startsWith("ranza");
 	const attackerDef = findCardDef(attackerId);
-	return isRanza && isAllyKind(attackerDef?.kind || attackerDef?.tipo) && getCardCost(attackerId) <= 4;
+	return isRanza && isAllyKind(attackerDef?.kind || attackerDef?.tipo) && getCardCost(attackerId) <= 3;
 }
 
 function isFieldTapped(player: any, pos: number): boolean {
@@ -3648,7 +3648,7 @@ export function attack(
 			if (!triggeredLeaderThisTurn[slot].has(ranzaDrawKey) && sentTargetAllyToGrave && ranzaLowCostAlly) {
 				triggeredLeaderThisTurn[slot].add(ranzaDrawKey);
 				drawCard(state, slot, 1, broadcast);
-				broadcast("effect_log", { slot, cardId: String(me.leaderId || ""), effect: "ranza_shadow_archer_draw", text: `${String(me.leaderId || "Ranza")}: um aliado de custo 4 ou menos derrotou um inimigo em combate e você comprou 1 carta.` });
+				broadcast("effect_log", { slot, cardId: String(me.leaderId || ""), effect: "ranza_shadow_archer_draw", text: `${String(me.leaderId || "Ranza")}: um aliado de custo 3 ou menos derrotou um inimigo em combate e você comprou 1 carta.` });
 			}
 		}
 		const targetName = finalTargetLocal.type === "leader" ? asPlayer(state, enemySlot).leaderId : (targetCardId || String(asPlayer(state, enemySlot).field[finalTargetLocal.targetPos] || "Aliado"));

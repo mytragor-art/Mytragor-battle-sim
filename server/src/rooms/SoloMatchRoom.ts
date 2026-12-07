@@ -3,7 +3,7 @@ import { Room, Client } from "colyseus";
 import { requireCosmetic, validateMatchInventory, type InventoryContext } from "../inventory";
 import { findCardDef } from "../game/cardCatalog";
 import { describeClientDiagnostic } from "../utils/clientDiagnostics";
-import { createUsageRecorder } from "../utils/usageStats";
+import { createMatchStatistics } from "../utils/matchStatistics";
 import { MatchState, MatchPlayerState } from "./schema/MatchState";
 import { buildSpectatorSnapshot, disposeSpectatorChannel, publishSpectatorSnapshot, relaySpectatorEvent } from "./spectatorBridge";
 import {
@@ -68,7 +68,7 @@ const INITIATIVE_TIE_DELAY_MS = 1_300;
 
 export class SoloMatchRoom extends Room<MatchState> {
 	maxClients = 1;
-	private recordUsage = createUsageRecorder("solo");
+	private matchStatistics = createMatchStatistics("solo");
 	private attackedThisTurn: Record<Slot, Set<number>> = { p1: new Set<number>(), p2: new Set<number>() };
 	private summonedThisTurn: Record<Slot, Set<number>> = { p1: new Set<number>(), p2: new Set<number>() };
 	private triggeredLeaderThisTurn: Record<Slot, Set<string>> = { p1: new Set<string>(), p2: new Set<string>() };
@@ -227,7 +227,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 	}
 
 	private broadcastMatchEvent(name: string, payload: any) {
-		this.recordUsage(name, payload, this.state.game);
+		this.matchStatistics.record(name, payload, this.state.game);
 		this.broadcast(name, payload);
 		relaySpectatorEvent(this.roomId, name, payload);
 		publishSpectatorSnapshot(this.roomId, buildSpectatorSnapshot(this.state));
@@ -459,7 +459,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 
 	private isRanzaAlly(def: ReturnType<typeof findCardDef>): boolean {
 		const kind = this.normalizeText(def?.kind || def?.tipo);
-		return (kind === "ally" || kind === "aliado") && Number(def?.cost || 0) <= 4;
+		return (kind === "ally" || kind === "aliado") && Number(def?.cost || 0) <= 3;
 	}
 
 	private isMarcialCard(def: ReturnType<typeof findCardDef>): boolean {
@@ -1774,12 +1774,16 @@ export class SoloMatchRoom extends Room<MatchState> {
 
 	private pickBotAttackTarget(attackerPos: number): AttackTarget {
 		const enemy = this.state.game.p1 as any;
+		const attackerDef = findCardDef(String(this.state.game.p2.field[attackerPos] || ""));
+		const canAttackReady = (this.isKatsuArchetype() && this.isWarriorCard(attackerDef))
+			|| (this.isRanzaArchetype() && this.isRanzaAlly(attackerDef));
 		const forcedChallengeTargets = this.getForcedChallengeTargets();
 		const targets: AttackTarget[] = forcedChallengeTargets.length ? [] : [{ type: "leader" }];
 		for (let pos = 0; pos < enemy.field.length; pos += 1) {
 			const cardId = String(enemy.field[pos] || "");
 			if (!cardId) continue;
 			if (forcedChallengeTargets.length && !forcedChallengeTargets.includes(pos)) continue;
+			if (!canAttackReady && !enemy.fieldTapped?.[pos]) continue;
 			targets.push({ type: "ally", targetPos: pos });
 		}
 		targets.sort((left, right) => this.scoreAttackTarget(attackerPos, right) - this.scoreAttackTarget(attackerPos, left));
@@ -2165,6 +2169,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 	}
 
 	onDispose() {
+		this.matchStatistics.dispose();
 		this.clearBotTimer();
 		this.clearMulliganTimer(true);
 		this.clearInitiativeTimers(true);

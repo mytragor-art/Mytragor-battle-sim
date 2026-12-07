@@ -8,11 +8,16 @@ const require = createRequire(import.meta.url);
 const { MatchState } = require('../../server/dist/rooms/schema/MatchState.js');
 const { attack, endTurn } = require('../../server/dist/rooms/match/matchEngine.js');
 const { findCardDef, getCardDefs } = require('../../server/dist/game/cardCatalog.js');
+const { SoloMatchRoom } = require('../../server/dist/rooms/SoloMatchRoom.js');
 const RANZA = 'Ranza, o Arqueiro das Trevas';
 const TARGET = 'Cervo de Galhos Brancos';
-const LOW = 'Cão de Caça Feroz';
+const LOW = 'Aranhas Negras, Agiota';
+const FOUR = 'Cão de Caça Feroz';
 const HIGH = getCardDefs().find(card => card.kind === 'ally' && card.cost === 5)?.name;
 assert.ok(HIGH, 'Need a real cost-five ally');
+assert.equal(findCardDef(LOW).cost, 3);
+assert.equal(findCardDef(FOUR).cost, 4);
+assert.equal(findCardDef(RANZA).text.match(/custo 3 ou menos/g)?.length, 2, 'Both displayed abilities use cost three');
 
 function fixture(slot = 'p1', attacker = LOW, target = TARGET) {
   const state = new MatchState();
@@ -52,7 +57,7 @@ function fixture(slot = 'p1', attacker = LOW, target = TARGET) {
 for (const slot of ['p1', 'p2']) {
   const test = fixture(slot);
   test.run();
-  assert.equal(test.own.hand.length, 1, `${slot}: cost four draws`);
+  assert.equal(test.own.hand.length, 1, `${slot}: cost three draws`);
   assert.ok(test.foe.grave.includes(TARGET));
   assert.equal(test.events.filter(event => event.effect === 'ranza_shadow_archer_draw').length, 1);
   test.own.field[1] = LOW;
@@ -78,13 +83,32 @@ assert.equal(token.foe.field[0], '');
 assert.equal(token.foe.grave.length, 0);
 assert.equal(token.own.hand.length, 0, 'Tokens do not trigger grave draw');
 
-const expensive = fixture('p1', HIGH);
-expensive.run();
-assert.equal(expensive.state.game.seq, 0, 'Cost five cannot attack a ready ally');
-expensive.foe.fieldTapped[0] = true;
-expensive.run();
-assert.ok(expensive.foe.grave.includes(TARGET));
-assert.equal(expensive.own.hand.length, 0, 'Cost five does not draw');
+for (const slot of ['p1', 'p2']) {
+  for (const card of [FOUR, HIGH]) {
+    const expensive = fixture(slot, card);
+    expensive.run();
+    assert.equal(expensive.state.game.seq, 0, `${slot}/${card}: cost above three cannot attack a ready ally`);
+    assert.equal(expensive.own.fieldTapped[0], false);
+    assert.equal(expensive.attacked[slot].size, 0);
+    expensive.foe.fieldTapped[0] = true;
+    expensive.run();
+    assert.ok(expensive.foe.grave.includes(TARGET), `${slot}/${card}: tapped ally remains a valid target`);
+    assert.equal(expensive.own.hand.length, 0, `${slot}/${card}: cost above three does not draw`);
+  }
+}
+
+for (const card of [LOW, FOUR, HIGH]) {
+  const test = fixture('p2', card);
+  const bot = Object.create(SoloMatchRoom.prototype);
+  Object.defineProperty(bot, 'state', { value: test.state });
+  const eligible = card === LOW;
+  assert.equal(bot.isRanzaAlly(findCardDef(card)), eligible, `${card}: AI synergy threshold`);
+  assert.equal(bot.scoreRanzaPlan(card, findCardDef(card)) > 0, eligible, `${card}: AI play scoring`);
+  assert.deepEqual(bot.pickBotAttackTarget(0), eligible ? { type: 'ally', targetPos: 0 } : { type: 'leader' },
+    `${card}: AI never chooses an illegal ready target`);
+  test.foe.fieldTapped[0] = true;
+  assert.deepEqual(bot.pickBotAttackTarget(0), { type: 'ally', targetPos: 0 }, `${card}: AI can attack tapped targets`);
+}
 
 for (const interpose of [false, true]) {
   const test = fixture();
@@ -108,7 +132,7 @@ for (const leaderId of ['ranza', RANZA, findCardDef(RANZA).img]) {
     assert.equal(test.own.hand.length, 1, `${leaderId}: graveyard kill must draw`);
   }
 }
-const rejected = fixture('p1', HIGH);
+const rejected = fixture('p1', FOUR);
 rejected.run();
 assert.ok(rejected.events.some(event => event.effect === 'attack_rejected'));
 assert.equal(rejected.own.fieldTapped[0], false, 'Rejected ready attack must not exhaust attacker');
@@ -122,14 +146,18 @@ const thumb = new URL(image.href.replace('/public/', '/public/publicadas/').repl
 const [originalStat, thumbStat, metadata] = await Promise.all([stat(image), stat(thumb), sharp(await readFile(thumb)).metadata()]);
 assert.ok(thumbStat.size < originalStat.size / 2, 'Gameplay thumbnail must be substantially smaller');
 assert.ok(metadata.width <= 420 && metadata.height <= 580);
+const expectedThumb = await sharp(await readFile(image))
+  .resize({ width: 420, height: 580, fit: 'inside', withoutEnlargement: true })
+  .webp({ quality: 82 }).toBuffer();
+assert.deepEqual(await readFile(thumb), expectedThumb, 'Gameplay thumbnail must reflect the current original image');
 
 const { canAttackTargetQuiet } = await import(`data:text/javascript;base64,${Buffer.from(await readFile(new URL('../src/game/battle.js', import.meta.url))).toString('base64')}`);
 const runtime = {
-  state: { phase: 'combat', turnCount: { you: 2, ai: 2 }, you: { allies: [{ hp: 4, cost: 4 }] }, ai: { allies: [{ hp: 2 }] } },
+  state: { phase: 'combat', turnCount: { you: 2, ai: 2 }, you: { allies: [{ hp: 4, cost: 3 }] }, ai: { allies: [{ hp: 2 }] } },
   leaderIs: (_side, key) => key === 'ranza', hasKw: () => false
 };
 const started = performance.now();
 for (let index = 0; index < 100_000; index++) assert.equal(canAttackTargetQuiet(runtime, { side: 'you', idx: 0 }, { type: 'ally', side: 'ai', index: 0 }), true);
-console.log(`Ranza engine: human/AI, once-per-turn/reset, tokens, cost five and both blocker paths passed.`);
+console.log(`Ranza engine: human/AI, once-per-turn/reset, tokens, cost three/four/five, AI targets and both blocker paths passed.`);
 console.log(`Thumbnail: ${originalStat.size} -> ${thumbStat.size} bytes; ${metadata.width}x${metadata.height}.`);
 console.log(`Target validation: 100,000 checks in ${(performance.now() - started).toFixed(1)} ms (synthetic local benchmark).`);

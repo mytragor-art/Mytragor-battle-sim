@@ -12,6 +12,16 @@ export type DeckRow = {
 };
 export type Profile = { user_id: string; nickname: string; avatar: string; version: number };
 export type InventoryItem = { item_id: string; category: string; free_for_all: boolean };
+export const MAX_CLOUD_DECKS = 15;
+
+export function checkedNickname(value: string): string {
+	const nickname = value.trim().replace(/\s+/g, " ");
+	if (!nickname.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim() || nickname.length > 18) {
+		throw new Error("Informe um apelido de 1 a 18 caracteres.");
+	}
+	return nickname;
+}
+
 export const FREE_COSMETICS: readonly InventoryItem[] = [
 	...["chosen:valbrak", "chosen:katsu", "chosen:leafae", "chosen:ademais", "filiacao:arcana", "filiacao:marcial", "filiacao:religioso", "filiacao:sombras"]
 		.map(item_id => ({ item_id, category: "icon", free_for_all: true })),
@@ -245,15 +255,20 @@ export class AccountStore {
 		const owner = this.userId;
 		if (!owner || !this.client) throw new Error("Entre na sua conta.");
 		await this.authorize(owner);
-		if (nickname.trim().length > 18) throw new Error("Use ate 18 caracteres no apelido.");
+		const cleanNickname = checkedNickname(nickname);
 		if (avatar !== this.profile?.avatar) assertCosmetic(await this.loadInventory(), "icon", avatar);
 		this.assertUser(owner);
-		const values = { nickname: nickname.trim(), avatar };
+		const values = { nickname: cleanNickname, avatar };
 		const query = this.profile
 			? this.client.from("mytragor_profiles").update(values).eq("user_id", owner).eq("version", this.profile.version)
 			: this.client.from("mytragor_profiles").insert({ user_id: owner, ...values });
 		const { data, error } = await query.select("*").maybeSingle();
-		if (error) throw error;
+		if (error) {
+			if (error.code === "23505" && error.message.includes("mytragor_profiles_nickname_unique")) {
+				throw new Error("Este apelido ja esta em uso. Escolha outro.");
+			}
+			throw error;
+		}
 		this.assertUser(owner);
 		if (!data) throw new Error("O perfil mudou em outro dispositivo. Recarregue antes de salvar.");
 		this.profile = data as Profile;
@@ -294,17 +309,31 @@ export class AccountStore {
 		this.assertUser(owner);
 		const rows = [...unique.values()];
 		if (!rows.length) return 0;
-		for (let offset = 0; offset < rows.length; offset += 50) {
+		let total = 0;
+		const existing = new Set<string>();
+		for (let offset = 0; ; offset += 200) {
+			const { data, error } = await this.client.from("mytragor_decks").select("import_key")
+				.eq("user_id", owner).order("id").range(offset, offset + 199);
+			if (error) throw error;
 			this.assertUser(owner);
-			const batch = rows.slice(offset, offset + 50);
+			total += data.length;
+			for (const row of data) if (typeof row.import_key === "string") existing.add(row.import_key);
+			if (data.length < 200) break;
+		}
+		const pending = rows.filter(row => !existing.has(row.import_key));
+		if (pending.length && total + pending.length > MAX_CLOUD_DECKS) {
+			throw new Error(`A importacao excederia o limite de ${MAX_CLOUD_DECKS} baralhos na nuvem. Restam ${Math.max(0, MAX_CLOUD_DECKS - total)} vagas. Nenhum novo baralho foi importado; os originais locais foram preservados.`);
+		}
+		this.assertUser(owner);
+		if (pending.length) {
 			const { error } = await this.client.from("mytragor_decks")
-				.upsert(batch, { onConflict: "user_id,import_key", ignoreDuplicates: true });
+				.upsert(pending, { onConflict: "user_id,import_key", ignoreDuplicates: true });
 			if (error) throw error;
 			const { data, error: verificationError } = await this.client.from("mytragor_decks").select("import_key")
-				.eq("user_id", owner).in("import_key", batch.map(row => row.import_key));
+				.eq("user_id", owner).in("import_key", pending.map(row => row.import_key));
 			if (verificationError) throw verificationError;
 			this.assertUser(owner);
-			if (data?.length !== batch.length) throw new Error("Importacao ainda nao confirmada. Tente novamente; os originais locais foram preservados.");
+			if (data?.length !== pending.length) throw new Error("Importacao ainda nao confirmada. Tente novamente; os originais locais foram preservados.");
 		}
 		await this.list();
 		this.notify();

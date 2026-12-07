@@ -17,8 +17,8 @@ try {
   assert.equal((await fetch(`${http}/usage-stats?mode=bad&days=7`)).status, 400);
   assert.equal((await fetch(`${http}/usage-stats?mode=solo&days=8`)).status, 400);
   // Fetch only all before joining, so solo/ai have no cached snapshot yet.
-  const before = await stats('all');
-  const pvpBefore = await stats('pvp');
+  await stats('all');
+  await stats('pvp');
   const joinToken = `usage-smoke-${Date.now()}`;
   const deck = { leaderId: 'ranza', cards: Array(40).fill('Cão de Caça Feroz') };
   room = await new Client(endpoint).create('solo_match', {
@@ -42,13 +42,18 @@ try {
   clearTimeout(timer);
   const solo = await stats('solo');
   const ai = await stats('ai');
-  assert.equal(solo.decks + ai.decks, before.decks - pvpBefore.decks + 2);
   for (const data of [solo, ai]) {
+    assert.equal(data.empty, false);
     assert.ok(data.leaders.some(row => /Ranza/i.test(row.name)));
-    assert.ok(data.cards.some(row => /Caça Feroz/i.test(row.name) && row.copies >= 40));
+    assert.ok(data.cards.some(row => /Caça Feroz/i.test(row.name)));
+    for (const rows of [data.leaders, data.cards, data.cardsByPlays]) {
+      assert.ok(rows.length <= 10);
+      for (const row of rows) assert.deepEqual(Object.keys(row), ['name']);
+    }
+    assert.ok(!('decks' in data));
     assert.equal(JSON.stringify(data).includes(joinToken), false);
   }
-  console.log('Live usage: valid/invalid API filters, actual solo opening, human/AI counts, deck copies and privacy passed.');
+  console.log('Live usage: API filters, actual solo opening, human/AI rankings and public payload without counts passed.');
 } finally {
   clearTimeout(timer);
   if (room) await room.leave();

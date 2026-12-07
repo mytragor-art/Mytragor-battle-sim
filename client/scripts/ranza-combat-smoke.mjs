@@ -32,13 +32,16 @@ function check({ cost, leader = 'ranza', tapped = false, taunt = false, summoned
   battle.endAttackCleanup(runtime);
 }
 
+check({ cost: 0, expected: true });
+check({ cost: 2, expected: true });
 check({ cost: 3, expected: true });
-check({ cost: 4, expected: true });
+check({ cost: 4, expected: false });
 check({ cost: 5, expected: false });
-check({ cost: 4, expected: true }); // A rejected attack must not break the next one.
+check({ cost: 3, expected: true }); // A rejected attack must not break the next one.
+check({ cost: 4, tapped: true, expected: true });
 check({ cost: 5, tapped: true, expected: true });
-check({ cost: 4, taunt: true, expected: false });
-check({ cost: 4, summoned: true, expected: false });
-check({ cost: 4, leader: 'ademais', expected: false });
+check({ cost: 3, taunt: true, expected: false });
+check({ cost: 3, summoned: true, expected: false });
+check({ cost: 3, leader: 'ademais', expected: false });
 check({ cost: 5, leader: 'katsu', expected: true });
-console.log('Ranza combat: 9 selection/dispatch regression checks passed.');
+console.log('Ranza combat: 12 selection/dispatch regression checks passed.');

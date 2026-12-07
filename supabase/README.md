@@ -16,14 +16,187 @@ mesmo projeto de São Paulo. As flags de posse permanecem desligadas: faltam a
 validação autenticada A/B do novo inventário e a ativação coordenada local.
 O código em modo de compatibilidade permite somente os 19 itens gratuitos originais.
 
-## Lançamento programado de contas e baralhos (somente preparado localmente)
+**Atualização de 04/12/2026, antes da publicação:** foram aplicadas por API
+administrativa no projeto autorizado as migrações `202612020003`,
+`202612040001`, `202612040002` e `202612040003`. Ambos os Auth Hooks estão
+habilitados. O calendário está em `scheduled`, `2026-12-20T13:00:00Z`, público
+fechado. Testes reais de Auth/RLS/concorrência passaram; 2 contas temporárias
+foram removidas e checksums dos 2 perfis e 15 baralhos originais ficaram idênticos.
+Variáveis de produção foram preparadas sem disparar deploy (Railway
+`skipDeploys=true`; Vercel somente `production`). Preview não recebeu chaves.
+**O responsável optou por aguardar uma janela sem partidas: sem push, merge
+ou publicação.** Vercel e Railway permanecem no commit `e62076d`. A interface
+online ainda não segue o calendário; a liberação completa só pode ser considerada
+implantada depois da publicação e validação online. Não reaplicar essas migrações.
 
-**Ainda não está efetivamente agendado em produção.**
-A nova [migração 003](migrations/202612020003_feature_releases.sql) não foi
-aplicada remotamente, os hooks Auth não foram ativados e não houve push/deploy.
-O código está na branch `feature/scheduled-accounts-launch`, preservando o
-trabalho local anterior. Não publicar apenas o cliente como se isso protegesse
-as APIs existentes.
+## Limite de baralhos e apelido exclusivo
+
+A [migração de limites](migrations/202612040002_account_limits.sql), aplicada,
+limita **novos baralhos na nuvem a 15 por conta**. Não limita armazenamento de
+visitante, não apaga listas existentes e permite editar/excluir listas no limite.
+Inserções concorrentes são serializadas por proprietário no banco; importação
+repetida não ocupa novas vagas. Importação que excederia a capacidade é recusada
+antes de enviar e não escolhe nem importa parcialmente uma seleção silenciosa.
+O banco confirma novamente o limite, inclusive em chamadas diretas.
+
+O apelido é obrigatório **já no cadastro** e reservado no perfil na mesma transação
+do usuário Auth. O formulário envia `options.data.nickname`; a validação do hook
+não substitui o índice único, que resolve a corrida entre cadastros simultâneos.
+`João`, `joao`, formas Unicode compostas/decompostas e espaços extras são
+equivalentes. O nome exibido mantém caixa/acentos e tem de 1 a 18 caracteres.
+Apelidos compostos apenas de marcas combinantes não são válidos.
+Perfis antigos não são renomeados; vazios antigos são preservados até a escolha
+de um apelido. Depois de escolhido, não pode ser esvaziado.
+
+Antes de aplicar: verificar colisões normalizadas e quantidades existentes.
+Conflito no índice aborta a migração inteira; não renomear nem excluir usuários
+automaticamente. Não testar o cadastro com calendário de produção forçado aberto.
+O trigger de `auth.users` exige apelido também em criação administrativa de
+novas contas: informar `user_metadata.nickname`. Contas antigas são preservadas.
+Falha do trigger pode bloquear cadastro; validar SQL e Auth hospedado antes de
+considerar a publicação pronta. Não desabilitar confirmação de e-mail.
+
+Testes isolados: `npm.cmd --prefix client run test:account-limits` e
+`npm.cmd --prefix client run test:accounts`. O primeiro cobre banco/índice/hooks;
+o segundo, SDK, importação sem duplicação no limite e preservação dos locais.
+A [guarda complementar](migrations/202612040003_deck_limit_owner_guard.sql),
+também aplicada, rejeita outro proprietário antes de consultar ou bloquear sua
+linha para o controle de capacidade.
+
+## Estatísticas no banco (publicação pendente)
+
+Branch de trabalho: `feature/database-statistics`, baseada no commit local das
+contas/lançamento. **Banco aplicado; sem push, merge ou deploy.**
+A [migração de estatísticas](migrations/202612040001_database_statistics.sql)
+e as [consultas administrativas](statistics-reports.sql) estão preparadas.
+O código mantém `MYTRAGOR_STATS_BACKEND=file` por padrão. O Railway foi preparado
+com `supabase` para a próxima publicação, sem reiniciar a versão atual.
+
+### Duas fontes com significados diferentes
+
+- `mytragor_admin_saved_card_usage`: uso nas **listas atualmente salvas na conta**.
+  Conta listas distintas, contas distintas e cópias; normaliza nomes/aliases pelo
+  mesmo catálogo do jogo. Inclui rascunhos, não valida um baralho para jogar e
+  marca entradas desconhecidas com `recognized=false`. Editar/excluir uma lista
+  altera essa visão; não altera partidas anteriores. Não é a fonte do Top 10 público.
+- `mytragor_stats_matches`: um UUID aleatório por partida iniciada, modo, instantes
+  UTC, turnos, estado/resultado e o snapshot inicial de cada participante.
+  Presença/cópias vêm da mão + monte na abertura do mulligan, antes de jogar.
+  Contém apenas IDs/nomes públicos de cartas/Escolhidos, cópias e jogadas.
+  Não armazena ID da conta, nome do jogador/baralho, token, IP, sessão ou sala.
+  Partidas de visitantes também entram. Não relaciona uma lista privada a um jogador.
+- `mytragor_stats_catalog`: catálogo/aliases sincronizado pelo backend, com
+  identificadores derivados da chave canônica já usada pelo coletor do jogo.
+  Sincronizar não exclui fatos anteriores; aliases de entradas retiradas deixam
+  de resolver listas atuais. Colisões de identidade são erros explícitos.
+- `mytragor_admin_match_seats` / `mytragor_admin_match_cards`: fatos detalhados,
+  por participação/carta, para filtrar períodos e modos nas consultas.
+- `mytragor_admin_card_performance` / `mytragor_admin_leader_performance`:
+  agregados de todo o histórico por modo, com amostra concluída, W/L/D e win rate.
+  Para recortes por período, usar as consultas prontas sobre os fatos detalhados.
+
+PvP conta os dois jogadores; `solo` é apenas o humano e `ai` apenas o bot.
+Win rate é **vitórias / participações concluídas**, multiplicado por 100.
+Empate explícito entra no denominador; hoje o motor não produz empates.
+Partidas ativas ou abandonadas não entram nesse denominador.
+Não apresentar uma porcentagem sem o tamanho da amostra, nem inferir que uma
+carta causa uma vitória. Presença no baralho não significa compra ou uso.
+Cartas geradas/roubadas resolvidas da mão podem ter jogadas com `copies=0`,
+sem ganhar presença ou win rate de uma carta do baralho inicial.
+
+O coletor só aceita eventos do motor, nunca um resultado declarado pelo cliente.
+Concessão, desconexão com derrota confirmada e inatividade usam o vencedor/motivo
+do motor. Caminhos antigos que não emitem motivo recebem `engine`, sem inventar
+uma causa. Encerramento da sala sem resultado vira `abandoned`; uma queda abrupta
+pode deixar apenas `active`, que continua fora da taxa de vitória.
+Reconexão, espectador e reenvio não criam nova participação.
+
+### Privacidade e acesso administrativo
+
+RLS e permissões negam leitura/escrita de fatos, catálogo e views privadas a
+`anon`/`authenticated`. As views são `security_invoker`; não contornam RLS por
+acesso direto. Jogadores também não podem chamar as RPCs de escrita/catálogo.
+Somente o backend confiável, usando a role `service_role`, chama
+`mytragor_stats_record` / `mytragor_stats_sync_catalog`.
+O banco valida o formato, fixa a identidade inicial e impede mudar resultado
+terminal. Repetir a confirmação é idempotente; início atrasado não reabre partida.
+
+No projeto autorizado, abrir **Dashboard > SQL Editor**, copiar uma consulta de
+[statistics-reports.sql](statistics-reports.sql) e ajustar período/modo quando
+necessário. Não há painel administrativo novo. Não entregar a chave secreta
+para permitir consultas pelo navegador: usar o Dashboard com acesso administrativo.
+
+A única RPC pública é `mytragor_public_usage_stats(mode, days)`: retorna somente
+metadados de atualização/filtro/vazio e os **nomes do Top 10**, sem quantidades,
+taxas ou registros individuais. Aceita `all/pvp/solo/ai` e 7/30/90 dias UTC.
+`GET /usage-stats` mantém essa mesma limitação e acrescenta somente saúde de
+persistência. O contrato antigo que entregava todas as contagens foi removido,
+não apenas escondido visualmente. Cliente e backend exigem publicação coordenada.
+
+### Configuração futura, sem alterar produção nos testes
+
+1. As migrações listadas no estado atual já foram inspecionadas e aplicadas.
+   Não executar `db push` às cegas nem reaplicá-las: o histórico CLI ainda precisa
+   ser reconciliado. Estatísticas não alteram a data do calendário.
+2. No **backend apenas**, configurar `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
+   e `SUPABASE_STATS_SECRET_KEY` com uma chave `sb_secret_` do projeto autorizado.
+   Configurar localmente ou nas variáveis protegidas do provedor, nunca no chat,
+   Git, navegador ou variável `VITE_`. A chave secreta tem poderes amplos e
+   contorna RLS; não é uma chave limitada apenas a estatísticas.
+   As escritas usam `apikey` secreto sem repassar JWT de jogador; a consulta
+   pública usa somente a chave publicável.
+3. Garantir armazenamento persistente já disponível para a outbox:
+   `STATS_OUTBOX_FILE` com caminho absoluto ou `RAILWAY_VOLUME_MOUNT_PATH`
+   (arquivo `match-stats-outbox.json`). Sem isso, o caminho padrão é
+   `.data/match-stats-outbox.json` no diretório do processo e pode ser efêmero.
+   Variável de caminho não cria volume. Não contratar serviço automaticamente.
+   Nunca compartilhar o mesmo arquivo entre instâncias/réplicas.
+4. Após autorização e testes hospedados, ativar `MYTRAGOR_STATS_BACKEND=supabase`
+   numa publicação planejada e validar uma partida completa, permissões e API.
+   Essa variável seleciona o backend na inicialização; não é flag de liberação
+   de contas nem altera o calendário de lançamento.
+
+O início da partida é enfileirado localmente; resultado/abandono enviam o snapshot
+completo com as jogadas acumuladas. No modo banco, jogadas em andamento ainda
+não aparecem até a confirmação final/encerramento da sala. Não há I/O de rede
+aguardado no motor de combate. A fila tenta novamente após falha, preserva
+eventos não confirmados em disco, só remove após confirmação remota e não reabre
+resultados. Escrita local é assíncrona: queda antes da gravação ainda pode perder
+o evento. Corrupção é reportada e preservada, não substituída por fila vazia.
+Erro de consulta retorna 503, sem fallback silencioso para outra fonte.
+Problema na coleta não interrompe partidas e não apaga contas, listas ou arquivo legado.
+
+O JSON legado permanece intacto no modo `file`. Trocar para Supabase inicia
+**novo histórico** para estatísticas de partidas, incluindo o Top 10; não mistura
+as duas fontes nem importa agregados como partidas fictícias.
+O arquivo antigo não contém resultados individuais: não permite reconstruir win
+rate retroativo. Fazer backup antes de uma futura transição, sem apagar o original.
+Já as listas atualmente salvas ficam disponíveis à consulta assim que o catálogo
+for sincronizado, independentemente do início do histórico de partidas.
+Fatos de partidas ficam retidos até uma política administrativa explícita; o
+limite público de 90 dias é filtro de consulta, não rotina de exclusão.
+
+Validação local isolada: `npm.cmd --prefix server run build`, depois
+`npm.cmd --prefix client run test:database-stats`.
+Usa PostgreSQL embarcado, transportes simulados e sala Colyseus/HTTP reais em
+porta aleatória, sem projeto hospedado, credenciais reais ou configuração de preview.
+Esses testes automatizados locais não usam o banco de produção. Também foram
+executados testes hospedados controlados, descritos abaixo. A publicação ainda
+exige validar a versão efetivamente servida e a durabilidade da fila. Não existe
+volume persistente configurado no Railway; nenhum volume/serviço pago foi criado.
+
+Referências oficiais:
+[chaves publicáveis/secretas](https://supabase.com/docs/guides/getting-started/api-keys),
+[RLS e views](https://supabase.com/docs/guides/database/postgres/row-level-security),
+[funções e permissões](https://supabase.com/docs/guides/database/functions).
+
+## Lançamento programado de contas e baralhos (publicação pendente)
+
+**O banco está agendado, mas o site publicado ainda não está integrado ao calendário.**
+A [migração 003](migrations/202612020003_feature_releases.sql) foi aplicada e
+ambos os hooks Auth foram habilitados em 04/12/2026. Não houve push/deploy.
+A base foi preparada em `feature/scheduled-accounts-launch`; o trabalho atual
+está em `feature/database-statistics`. Não publicar apenas o cliente.
 
 ### Calendário e administração
 
@@ -80,12 +253,13 @@ conectadas separadamente no Dashboard **Authentication > Auth Hooks**:
    `public.mytragor_custom_access_token`: rejeita emissão de tokens em login,
    renovação e demais métodos enquanto o usuário não tiver liberação.
 
-Na inspeção somente leitura desta tarefa, o projeto hospedado estava **sem hooks
-configurados**. Não foram adicionados/ativados durante os testes.
-Criar as funções SQL não habilita os hooks no serviço hospedado.
+Na inspeção inicial de 02/12, o projeto estava sem hooks. Em 04/12 os dois foram
+configurados e habilitados explicitamente, depois da aplicação das funções.
+Os endpoints reais do Auth confirmaram bloqueio e acesso antecipado autorizado.
+Criar apenas as funções SQL não habilita os hooks no serviço hospedado.
 O [config.toml](config.toml) prepara essa ligação apenas para uma futura stack
 Supabase **local/isolada**; não altera o painel remoto.
-Se já houver hooks na próxima inspeção, compor as regras antes de substituí-los.
+Na próxima alteração, preservar/compor esses hooks em vez de substituí-los cegamente.
 
 Os hooks só podem ser chamados por `supabase_auth_admin`; jogadores não podem
 chamá-los passando outro UUID. Não alteram claims ou senhas. Confirmação de
@@ -121,24 +295,26 @@ até expirar, mas não contornam a RLS de contas/baralhos.
   O botão de acesso de teste apenas mostra login; autorização vem dos hooks,
   banco e servidor, nunca desse botão.
 
-### Deploys e previews conferidos sem mudanças
+### Deploys e previews conferidos
 
-Inspeção em 02/12/2026:
+Inspeção inicial em 02/12 e reconferência em 04/12/2026:
 
 | Plataforma | Produção | Outras branches/previews |
 | --- | --- | --- |
 | Vercel, `mytragors-projects/mytragor-battle-sim` | `main`, integração Git com criação de deploys habilitada | Tratar push da branch de trabalho como capaz de publicar preview automaticamente; não foi feito |
 | Railway, serviço `Mytragor-battle-sim`, projeto `fortunate-delight` | `main`, auto-deploy ativo | Só existe `production`; **PR Environments desabilitado** |
 
-Na Vercel, as consultas somente leitura do projeto e das variáveis não encontraram
-URL/chave Supabase configuradas nem variáveis compartilhadas. Portanto os previews
-atuais não têm conexão Supabase configurada por essas variáveis. Não existe
-preview Railway para comparar. Conferir novamente antes de qualquer push,
-incluindo eventuais overrides por branch; configurações podem mudar.
+Na Vercel, URL/chave pública Supabase e flag de inventário foram configuradas
+somente em `production`, sem deploy. Os previews continuam sem Supabase no
+cliente. `VITE_SERVER_URL` já era compartilhado entre production/preview/
+development e aponta para o backend de produção: preview não é sandbox de
+partidas/estatísticas. Não executar testes de escrita nele. Não existe preview
+Railway. Conferir novamente antes de qualquer push, incluindo overrides por branch.
 
 O arquivo local ignorado `client/.env.local` aponta para o projeto de São Paulo.
 Ele **não foi alterado**, copiado para preview nem usado para gravar dados de
-teste. Os testes usam PGlite/HTTP interceptado em memória, não esse banco.
+teste local. A bateria isolada usa PGlite/HTTP interceptado; os testes hospedados
+posteriores foram explicitamente autorizados e usaram somente registros temporários.
 Os exemplos de teste não preenchem uma URL de produção.
 
 ### Validação local e próximo passo autorizado
@@ -157,23 +333,40 @@ novas salas autenticadas, visitante e preservação de partidas existentes.
 No navegador, com armazenamento em memória e HTTP interceptado, a conta abriu/
 fechou sem reload, manteve rascunho visitante e não mostrou aviso vermelho offline.
 
-**Limite:** os hooks SQL e o contrato do SDK foram testados com HTTP Auth
-simulado; não foi executado GoTrue real nesta máquina (sem Docker/Supabase CLI).
-Isso não substitui testar as rotas Auth hospedadas depois de configurar os hooks.
+### Validação hospedada de 04/12 e próximos passos
 
-Antes de qualquer alteração/publicação, apresentar e obter autorização para:
-1. Inspecionar novamente São Paulo e aplicar **somente a migração 003**; não
-   reaplicar 001/002 nem usar `db push` sem reconciliar o histórico manual.
-2. Configurar e habilitar os dois Auth Hooks. A alteração será imediata no
-   projeto inteiro, inclusive outros ambientes que eventualmente o compartilhem.
-3. Configurar cliente/servidor e um projeto Supabase isolado para previews,
-   sem alterar o calendário de produção para testes.
-4. Antes de push, informar que Vercel pode publicar preview da branch e que
-   `main` publica cliente Vercel + servidor Railway. Revisar todo o trabalho
-   acumulado que entrará no commit, não apenas esta migração.
-5. Validar em produção cadastro/login/refresh diretos bloqueados antes da data,
-   acesso antecipado autorizado, RLS A/B/visitante, recuperação, suspensão sem
-   perda, salas e retomada. Só então informar que está efetivamente agendado.
+Passaram com GoTrue/PostgREST reais, sem forçar a abertura do calendário:
+- Cadastro público recusado com 403 pelo Before User Created.
+- Contas técnicas criadas pelo Admin Auth com apelido e e-mail já confirmado,
+  sem envio de mensagens. Isso não desligou a confirmação pública.
+- Login/refresh negados antes da concessão; A autorizada pelo servidor não
+  liberou B. Renovação autorizada funcionou; revogação voltou a bloquear login
+  e tirou o acesso a dados mesmo com JWT ainda válido.
+- Perfil criado atomicamente no cadastro administrativo; colisão de apelido
+  retornou 23505. A/B/visitante não leram nem alteraram registros alheios.
+- Duas conexões HTTP reais disputaram a 15ª vaga: exatamente uma salvou;
+  a outra recebeu 23514. Edição, exclusão e repetição idempotente no limite passaram.
+- RPC pública de estatísticas sem números e negação de fatos privados/escrita
+  de resultados ao jogador. Catálogo sincronizado.
+- Duas contas técnicas removidas; checksums completos dos registros originais
+  de perfil/baralho idênticos antes/depois.
+
+Teste opt-in: `npm.cmd --prefix server run test:accounts-hosted`, apenas com
+credenciais de backend e `MYTRAGOR_HOSTED_SMOKE_PROJECT=vuxldhzbcszujeupaznu`.
+Cria/remove somente contas técnicas próprias e exige lançamento público fechado.
+Nunca colar segredos no chat ou definir chave secreta em `VITE_`.
+Não testa entrega SMTP: esse fluxo precisa ser revalidado com um destinatário
+real autorizado, sem abrir o calendário de produção para testes.
+
+O usuário escolheu **aguardar janela sem partidas**. Antes de publicar:
+1. Reconferir branches/settings e mudanças remotas. Não reaplicar SQL já aplicado.
+2. Apresentar os testes e informar os efeitos: push de branch pode gerar preview;
+   main publica cliente e reinicia backend. O reinício pode encerrar partidas.
+3. Obter autorização para a janela antes de push/merge; não existe push nesta etapa.
+4. Publicar cliente/backend coordenadamente; validar visitante com listas locais,
+   salas, recuperação/redirects e estatísticas na versão hospedada.
+5. Só então considerar o botão online efetivamente programado. Sem essa publicação,
+   a preparação do banco não muda automaticamente o texto da versão antiga.
 
 Documentação oficial:
 [Auth Hooks e planos](https://supabase.com/docs/guides/auth/auth-hooks),

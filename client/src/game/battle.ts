@@ -132,7 +132,7 @@ function isWarriorCard(card: BattleCard | null): boolean {
 }
 
 function isRanzaAlly(card: BattleCard | null): boolean {
-	return !!card && Number(card.cost ?? 0) <= 4;
+	return !!card && Number(card.cost ?? 0) <= 3;
 }
 
 export function canAttackCard(runtime: BattleRuntime, side: BattleSide, card: BattleCard | null): boolean {

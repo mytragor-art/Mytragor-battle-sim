@@ -217,9 +217,10 @@
       <details class="notes">
         <summary>Sobre os dados e o ranking</summary>
         <ul>
-          <li>Baralhos são participações registradas, não baralhos únicos nem jogadores únicos. Solo representa o lado humano; IA, o lado automático.</li>
+          <li>Baralhos são participações em partidas que chegaram ao mulligan, não listas salvas nem jogadores únicos. Solo representa o lado humano; IA, o lado automático.</li>
           <li>Cada lista mostra apenas as primeiras 10 posições disponíveis, sem totais, cópias ou percentuais. Uma carta conta uma única vez por baralho em que aparece.</li>
           <li>Jogadas contabilizam cartas resolvidas da mão com evento <code>card_played</code>. Tokens gerados e feitiços reativos sem esse evento ficam de fora; não é uma contagem de todas as ações da partida.</li>
+          <li>No armazenamento em banco, as jogadas são confirmadas ao terminar ou encerrar a sala. Presença no baralho não significa que a carta foi comprada ou jogada.</li>
           <li>Não há histórico retroativo: apenas registros desde a ativação da coleta. Os períodos usam dias de calendário UTC.</li>
         </ul>
       </details>
