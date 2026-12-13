@@ -19,6 +19,7 @@ export type MatchHandlers = {
 	onCardPlayed?: (msg: any) => void;
 	onEffectChoice?: (msg: any) => void;
 	onRevealTopCard?: (msg: any) => void;
+	onHandAddition?: (msg: { ownerSlot: "p1" | "p2"; sourceCardId: string; cardId: string }) => void;
 	onOpponentReconnecting?: (msg: any) => void;
 	onOpponentReconnected?: (msg: any) => void;
 	onError?: (msg: any) => void;
@@ -103,6 +104,7 @@ export function bindMatchHandlers(room: Colyseus.Room, handlers: MatchHandlers) 
 		handlers.onEffectChoice?.(msg);
 	});
 	room.onMessage("revealed_top_card", (msg: any) => handlers.onRevealTopCard?.(msg));
+	room.onMessage("revealed_hand_addition", msg => handlers.onHandAddition?.(msg));
 	room.onMessage("opponent_reconnecting", (msg: any) => handlers.onOpponentReconnecting?.(msg));
 	room.onMessage("opponent_reconnected", (msg: any) => handlers.onOpponentReconnected?.(msg));
 	room.onMessage("choice_waiting", (msg: any) => {

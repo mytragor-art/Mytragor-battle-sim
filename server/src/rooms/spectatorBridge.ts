@@ -5,7 +5,7 @@ type PublicSlot = "p1" | "p2";
 const HIDDEN_HAND_CARD = "__spectator_hand_hidden__";
 const HIDDEN_DECK_CARD = "__spectator_deck_hidden__";
 
-export type SpectatorEventName = "card_played" | "phase_changed" | "turn_start" | "attack_declared" | "attack_redirected" | "attack_cancelled" | "attack_resolved" | "match_ended";
+export type SpectatorEventName = "card_played" | "revealed_hand_addition" | "phase_changed" | "turn_start" | "attack_declared" | "attack_redirected" | "attack_cancelled" | "attack_resolved" | "match_ended";
 
 export type SpectatorPlayerInfo = {
 	slot: PublicSlot;
@@ -224,7 +224,7 @@ export function publishSpectatorSnapshot(matchRoomId: string, snapshot: Spectato
 }
 
 export function relaySpectatorEvent(matchRoomId: string, name: string, payload: any): void {
-	if (!["card_played", "phase_changed", "turn_start", "attack_declared", "attack_redirected", "attack_cancelled", "attack_resolved", "match_ended"].includes(name)) return;
+	if (!["card_played", "revealed_hand_addition", "phase_changed", "turn_start", "attack_declared", "attack_redirected", "attack_cancelled", "attack_resolved", "match_ended"].includes(name)) return;
 	const channel = ensureChannel(matchRoomId);
 	for (const listener of channel.listeners) listener.onEvent(name as SpectatorEventName, payload);
 }

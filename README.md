@@ -2,6 +2,10 @@
 
 Simulador multiplayer com frontend em Vite + TypeScript e backend em Colyseus + Express.
 
+Quando um efeito busca ou adiciona uma carta à mão, os jogadores e espectadores
+veem a carta escolhida. As demais opções da busca, a mão inicial, o mulligan e
+as compras (inclusive por efeito) não são revelados por essa regra.
+
 ## Contas e baralhos (Supabase, etapa 1)
 
 Cadastro/login por e-mail, recuperação de senha, apelido e baralhos por conta:
@@ -125,6 +129,10 @@ Ao substituir artes mantendo os nomes, atualize também `ASSET_CACHE_VERSION` no
 e em `client/public/ui/deckShared.js`, junto da versão desse script em `deckbuilder.html` e `decks_salvos.html`, para invalidar o cache do navegador.
 
 ## Ranza: revisão de balanceamento
+
+Nenhum jogador pode atacar no próprio primeiro turno, mesmo com Investida.
+
+Com o campo cheio, a IA só ativa o Agiota para convocar um aliado se aceitar a substituição.
 
 As duas habilidades de Ranza beneficiam apenas aliados de **custo 3 ou menos**.
 Aliados de custo 4 ou mais não podem atacar inimigos dispostos por esse efeito e

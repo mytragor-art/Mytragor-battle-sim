@@ -21,11 +21,11 @@ export function parseAccessToken(value: unknown): string | null {
 
 export async function resolveInventory(value?: unknown): Promise<InventoryContext> {
 	const accessToken = parseAccessToken(value);
-	if (accessToken) await requireAccountsRelease(accessToken);
+	await requireAccountsRelease(accessToken);
 	const enabled = process.env.MYTRAGOR_INVENTORY_ENABLED || "false";
 	if (enabled !== "true" && enabled !== "false") throw new Error("MYTRAGOR_INVENTORY_ENABLED deve ser true ou false.");
 	// Compatibility mode is a fixed grant for the original free items, not the art catalog.
-	if (enabled === "false") return { accessToken, items: FREE_COSMETICS };
+	if (!accessToken && enabled === "false") return { accessToken, items: FREE_COSMETICS };
 	const { url, key } = supabaseConfig();
 	const headers: Record<string, string> = { apikey: key, "Content-Type": "application/json" };
 	if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
@@ -33,10 +33,12 @@ export async function resolveInventory(value?: unknown): Promise<InventoryContex
 		const response = await fetch(`${url}/auth/v1/user`, { headers, signal: AbortSignal.timeout(10000) });
 		if (!response.ok) throw new Error("Nao foi possivel validar a sessao. Entre novamente na sala.");
 		const user: unknown = await response.json();
-		if (!user || typeof user !== "object" || !("id" in user) || typeof user.id !== "string") {
+		if (!user || typeof user !== "object" || !("id" in user) || typeof user.id !== "string" || !user.id
+			|| ("is_anonymous" in user && user.is_anonymous === true)) {
 			throw new Error("Resposta de autenticacao invalida.");
 		}
 	}
+	if (enabled === "false") return { accessToken, items: FREE_COSMETICS };
 	const items: CosmeticItem[] = [];
 	for (let offset = 0; ; offset += 200) {
 		const response = await fetch(`${url}/rest/v1/rpc/mytragor_inventory?limit=200&offset=${offset}`, {

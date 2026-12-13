@@ -12,6 +12,7 @@ import {
 	type ChoicePayload,
 	attack,
 	activateFieldEffect,
+	agiotaHandOptions,
 	activateLeaderPower,
 	canAttackServer,
 	endTurn,
@@ -86,6 +87,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 	private inventory: InventoryContext | null = null;
 	private failedBotReplacementTurn = -1;
 	private failedBotReplacementCardIds = new Set<string>();
+	private readonly botActivationAttempts = new Map<number, number>();
 	private pendingMulligans: Record<Slot, number[] | null> = { p1: null, p2: null };
 	private matchOptions: { p1: any; p2: any } = { p1: null, p2: null };
 	private bot: SoloBotConfig = {
@@ -1450,7 +1452,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 		if (!options.length) return null;
 		const title = this.normalizeText(payload?.title || "");
 		const sourceDef = findCardDef(this.inferChoiceSourceCardId(payload) || "");
-		if (title.includes("substituir")) {
+		if (payload.choiceKind === "replacement" || title.includes("substituir")) {
 			const sourceCardId = this.inferChoiceSourceCardId(payload) || "";
 			const replacement = this.pickBotReplacement(sourceCardId);
 			if (replacement && options.some((option) => option.id === replacement.id)) return replacement.id;
@@ -1462,6 +1464,9 @@ export class SoloMatchRoom extends Room<MatchState> {
 			if (neutralChoice) return neutralChoice;
 		}
 		if (title.includes("agiota")) {
+			if (options.some(option => option.id?.startsWith("play:"))) {
+				return this.pickBotAgiotaCard(options)?.id ?? null;
+			}
 			const useAgiota = options.find((option) => String(option.id || "").startsWith("agiota-"));
 			return useAgiota?.id || options[0]?.id || null;
 		}
@@ -1633,7 +1638,11 @@ export class SoloMatchRoom extends Room<MatchState> {
 			setTimeout(() => {
 				this.safeRun("bot_choice_resolve", () => {
 				if (this.activeChoiceSessionId === "__bot__") this.activeChoiceSessionId = null;
+				const beforeSeq = this.state.game.seq;
 				onResolve(pick);
+				if (payload.choiceKind === "replacement" && payload.sourceCardId && this.state.game.seq === beforeSeq) {
+					this.markFailedBotReplacement(payload.sourceCardId);
+				}
 				this.refreshInactivityTimer();
 				this.queueBotTurn();
 				});
@@ -1727,10 +1736,10 @@ export class SoloMatchRoom extends Room<MatchState> {
 		const enemy = this.state.game.p1 as any;
 		const kind = this.normalizeText(def?.kind || def?.tipo);
 		const effect = this.normalizeText(def?.effect || "");
-		if (kind === "ally" || kind === "aliado") {
+		if ((kind === "ally" || kind === "aliado") && !player.field.some((fieldCardId: string) => !fieldCardId)) {
 			this.resetFailedBotReplacements();
 			if (this.failedBotReplacementCardIds.has(cardId)) return false;
-			if (!player.field.some((fieldCardId: string) => !fieldCardId) && !this.pickBotReplacement(cardId)) return false;
+			if (!this.pickBotReplacement(cardId)) return false;
 		}
 		if (effect === "destroy_env") return !!String(enemy.env || "");
 		if (effect === "destroy_enemy_ally") return enemy.field.some((cid: string) => !!cid);
@@ -1790,6 +1799,10 @@ export class SoloMatchRoom extends Room<MatchState> {
 		return targets[0] || { type: "leader" };
 	}
 
+	private pickBotAgiotaCard(options: ChoiceOptionLike[]) {
+		return options.find(option => option.cardId && this.canBotPlayCardNow(option.cardId, findCardDef(option.cardId)));
+	}
+
 	private performBotPrep(): boolean {
 		const leaderSeq = Number(this.state.game.seq || 0);
 		if (this.shouldUseBotLeaderPower()) {
@@ -1798,8 +1811,15 @@ export class SoloMatchRoom extends Room<MatchState> {
 		if (this.state.phase === "FINISHED" || this.pendingChoices.size > 0 || this.activeChoiceSessionId) return true;
 		if (Number(this.state.game.seq || 0) !== leaderSeq) return true;
 
-		const fieldAbility = getReadyFieldActivations(this.state, "p2", this.summonedThisTurn, this.triggeredLeaderThisTurn)[0];
+		// A cancelled choice leaves the ability ready, but does not advance the game sequence.
+		const fieldAbility = getReadyFieldActivations(this.state, "p2", this.summonedThisTurn, this.triggeredLeaderThisTurn)
+			.find(entry => {
+				if (this.botActivationAttempts.get(entry.pos) === leaderSeq) return false;
+				if (findCardDef(entry.cardId)?.effect !== "agiota") return true;
+				return !!this.pickBotAgiotaCard(agiotaHandOptions(this.state, "p2", this.summonedThisTurn));
+			});
 		if (fieldAbility) {
+			this.botActivationAttempts.set(fieldAbility.pos, leaderSeq);
 			activateFieldEffect(this.state, "p2", fieldAbility.pos, fieldAbility.cardId, (name, payload) => this.broadcastMatchEvent(name, payload), this.summonedThisTurn, this.triggeredLeaderThisTurn, this.askChoice);
 			return true;
 		}

@@ -295,8 +295,10 @@ const { SoloMatchRoom } = require('../../server/dist/rooms/SoloMatchRoom.js');
 const botTest = fixture('Mãos Flamejantes', 'p2');
 botTest.state.game.p2.field[0] = 'Aranhas Negras, Agiota';
 botTest.state.game.p2.fieldHp[0] = 4;
-assert.equal(SoloMatchRoom.prototype.performBotPrep.call({
-  state: botTest.state,
+const activationBot = Object.create(SoloMatchRoom.prototype);
+Object.defineProperty(activationBot, 'state', { value: botTest.state });
+Object.assign(activationBot, {
+  botActivationAttempts: new Map(),
   shouldUseBotLeaderPower: () => false,
   pendingChoices: new Map(),
   activeChoiceSessionId: null,
@@ -305,7 +307,8 @@ assert.equal(SoloMatchRoom.prototype.performBotPrep.call({
   askChoice: botTest.ask,
   broadcastMatchEvent: botTest.broadcast,
   pickPlayableBotCards: () => { throw new Error('Bot must activate Agiota before playing from hand'); }
-}), true);
+});
+assert.equal(activationBot.performBotPrep(), true);
 assert.match(botTest.choices[0].payload.title, /Agiota: ativar habilidade/);
 assert.deepEqual(botTest.choices[0].payload.options.map(option => option.id), ['activate']);
 console.log('Bot preparation: Agiota activates directly from the field before normal hand play.');

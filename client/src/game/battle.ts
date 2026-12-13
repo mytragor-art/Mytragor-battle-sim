@@ -190,7 +190,7 @@ export function canAttackTargetQuiet(runtime: BattleRuntime, selection: AttackSe
 
 export function endAttackCleanup(runtime: BattleRuntime): void {
 	ATTACK_CTX = { attacker: null, side: null };
-	clearTargetHighlights();
+	if (!runtime.serverAuthoritative) clearTargetHighlights();
 	runtime.render?.();
 }
 
@@ -212,6 +212,8 @@ export function selectLeaderAttacker(runtime: BattleRuntime, side: BattleSide): 
 }
 
 export function highlightTargetsFor(runtime: BattleRuntime, side: BattleSide): void {
+	// The online board owns its click handlers and renders targets from canAttackTargetQuiet.
+	if (runtime.serverAuthoritative) return;
 	const foe = enemySide(side);
 	clearTargetHighlights();
 	let anyTarget = false;

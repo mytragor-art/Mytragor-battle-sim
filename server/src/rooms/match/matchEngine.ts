@@ -519,6 +519,11 @@ function getCardDynamicMaxHp(state: MatchState, slot: Slot, cardId: string): num
 	return Math.max(1, getCardMaxHp(cardId) + getAuraHpBonus(state, slot, cardId));
 }
 
+function addRevealedCardToHand(state: MatchState, ownerSlot: Slot, sourceCardId: string, cardId: string, broadcast: (name: string, payload: any) => void): void {
+	asPlayer(state, ownerSlot).hand.push(cardId);
+	broadcast("revealed_hand_addition", { ownerSlot, sourceCardId, cardId });
+}
+
 function broadcastRevealedTopCard(
 	state: MatchState,
 	broadcast: (name: string, payload: any) => void,
@@ -709,6 +714,11 @@ function triggerVitalMarksOnCharacterHeal(state: MatchState, slot: Slot, broadca
 	}
 }
 
+function canReviveWithAlerta(cardId: string): boolean {
+	const def = findCardDef(cardId);
+	return !!def && isAllyKind(def.kind || def.tipo) && cardHasFiliation(cardId, "Marcial") && getCardCost(cardId) <= 5;
+}
+
 function handleDestroyedAllyTriggers(
 	state: MatchState,
 	ownerSlot: Slot,
@@ -720,7 +730,7 @@ function handleDestroyedAllyTriggers(
 	const owner = asPlayer(state, ownerSlot) as any;
 	const def = findCardDef(destroyedCardId) as any;
 	const freePosForReaction = firstEmptyFieldPos(owner);
-	if (freePosForReaction >= 0) {
+	if (freePosForReaction >= 0 && owner.grave.some(canReviveWithAlerta)) {
 		const reactionOptions: ChoiceOption[] = [];
 		for (let index = 0; index < owner.hand.length; index += 1) {
 			const cid = String(owner.hand[index] || "");
@@ -729,7 +739,7 @@ function handleDestroyedAllyTriggers(
 			if (String(cardDef?.effect || "") !== "bem_treinado") continue;
 			const cost = getCardCost(cid);
 			if (Number(owner.fragments || 0) < cost) continue;
-			reactionOptions.push({ id: `bem-react-${index}`, label: cid, side: ownerSlot, lane: "hand", pos: index, cardId: cid, description: `Pagar ${cost} fragmento(s) para convocar um aliado Marcial do cemitério.` });
+			reactionOptions.push({ id: `bem-react-${index}`, label: cid, side: ownerSlot, lane: "hand", pos: index, cardId: cid, description: `Pagar ${cost} fragmento(s) para convocar um aliado Marcial de custo 5 ou menos do cemitério.` });
 		}
 		if (reactionOptions.length) {
 			askChoice(ownerSlot, { title: `${destroyedCardId}: deseja ativar Alerta de Fuga?`, choiceKind: "activation", options: [...reactionOptions, { id: "bem-react-skip", label: "Não ativar" }], allowCancel: true }, (optionId) => {
@@ -745,11 +755,7 @@ function handleDestroyedAllyTriggers(
 				const graveOptions: ChoiceOption[] = [];
 				for (let index = 0; index < owner.grave.length; index += 1) {
 					const cid = String(owner.grave[index] || "");
-					if (!cid) continue;
-					const cardDef = findCardDef(cid);
-					if (!cardDef) continue;
-					if (!isAllyKind(cardDef.kind || cardDef.tipo)) continue;
-					if (!cardHasFiliation(cid, "Marcial")) continue;
+					if (!canReviveWithAlerta(cid)) continue;
 					graveOptions.push({ id: `bem-grave-${index}`, label: cid, side: ownerSlot, lane: "grave", pos: index, cardId: cid });
 				}
 				if (!graveOptions.length) return;
@@ -759,12 +765,12 @@ function handleDestroyedAllyTriggers(
 				owner.hand.splice(liveHandIndex, 1);
 				owner.grave.push(reactionCardId);
 				maybeOfferCounterToActivation(state, ownerSlot, reactionCardId, broadcast, askChoice, () => {
-					askChoice(ownerSlot, { title: `${reactionCardId}: escolha aliado Marcial do cemitério`, options: graveOptions, allowCancel: true }, (graveOptionId) => {
+					askChoice(ownerSlot, { title: `${reactionCardId}: escolha um aliado Marcial de custo 5 ou menos do cemitério`, options: graveOptions, allowCancel: true }, (graveOptionId) => {
 						if (!graveOptionId) return;
 						const gravePick = graveOptions.find((option) => option.id === graveOptionId);
 						if (!gravePick || typeof gravePick.pos !== "number") return;
 						const live = String(owner.grave[gravePick.pos] || "");
-						if (!live) return;
+						if (live !== gravePick.cardId || !canReviveWithAlerta(live)) return;
 						const liveFreePos = firstEmptyFieldPos(owner);
 						if (liveFreePos < 0) return;
 						owner.grave.splice(gravePick.pos, 1);
@@ -1283,9 +1289,30 @@ function applyDamageToField(state: MatchState, targetSlot: Slot, targetPos: numb
 	return remaining;
 }
 
+function damageAllyByEffect(state: MatchState, slot: Slot, pos: number, damage: number, broadcast: (name: string, payload: any) => void, askChoice: AskChoiceFn) {
+	if (applyDamageToField(state, slot, pos, damage) > 0) return;
+	destroyAttachedSupports(state, slot, pos, broadcast);
+	const removed = clearFieldSlotWithAuras(state, slot, pos);
+	if (removed && moveRemovedFieldCardOutOfPlay(asPlayer(state, slot), removed) === "grave") {
+		handleDestroyedAllyTriggers(state, slot, removed, broadcast, askChoice);
+	}
+}
+
+function enemyCharacterOptions(state: MatchState, slot: Slot, prefix: string): ChoiceOption[] {
+	const side = enemySlot(slot);
+	const foe = asPlayer(state, side);
+	const options: ChoiceOption[] = [];
+	if (foe.leaderId) options.push({ id: `${prefix}-leader`, label: `Líder (${foe.leaderId})`, side, lane: "env", cardId: foe.leaderId });
+	for (let pos = 0; pos < foe.field.length; pos += 1) {
+		const cid = foe.field[pos];
+		if (cid) options.push({ id: `${prefix}-ally-${pos}`, label: cid, side, lane: "field", pos, cardId: cid });
+	}
+	return options;
+}
+
 function isFirstTurnForSlot(game: MatchState["game"], slot: Slot): boolean {
 	const turn = Number(game.turn || 1);
-	if (slot === "p1") return Math.ceil(turn / 2) <= 1;
+	if (slot === game.starterSlot) return Math.ceil(turn / 2) <= 1;
 	return Math.floor(turn / 2) <= 1;
 }
 
@@ -1819,13 +1846,7 @@ function triggerAutoEffects(
 				}
 			}
 
-			const enemies: ChoiceOption[] = [];
-			if (String(foe.leaderId || "")) enemies.push({ id: "blood-target-leader", label: `Líder (${foe.leaderId})`, side: enemySlot(slot), lane: "env", cardId: String(foe.leaderId || "") });
-			for (let pos = 0; pos < foe.field.length; pos += 1) {
-				const cid = String(foe.field[pos] || "");
-				if (!cid) continue;
-				enemies.push({ id: `blood-target-ally-${pos}`, label: cid, side: enemySlot(slot), lane: "field", pos, cardId: cid });
-			}
+			const enemies = enemyCharacterOptions(state, slot, "blood-target");
 			if (!enemies.length) return;
 			askChoice(slot, { title: `${cardId}: escolha personagem inimigo para ${enemyDamage} de dano`, options: enemies, allowCancel: true }, (targetOptionId) => {
 				if (!targetOptionId) return;
@@ -1843,16 +1864,7 @@ function triggerAutoEffects(
 				if (typeof targetPick.pos !== "number") return;
 				const targetId = String(foe.field[targetPick.pos] || "");
 				if (!targetId) return;
-				const remaining = applyDamageToField(state, enemySlot(slot), targetPick.pos, enemyDamage);
-				if (remaining <= 0) {
-					destroyAttachedSupports(state, enemySlot(slot), targetPick.pos, broadcast);
-					const removed = clearFieldSlotWithAuras(state, enemySlot(slot), targetPick.pos);
-					if (removed) {
-						if (moveRemovedFieldCardOutOfPlay(foe, removed) === "grave") {
-							handleDestroyedAllyTriggers(state, enemySlot(slot), removed, broadcast, askChoice);
-						}
-					}
-				}
+				damageAllyByEffect(state, enemySlot(slot), targetPick.pos, enemyDamage, broadcast, askChoice);
 				broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: causou ${selfDamage} de dano em ${payerId} e ${enemyDamage} em ${targetId}.` });
 			});
 		});
@@ -1998,18 +2010,7 @@ function triggerAutoEffects(
 		const maxResults = Math.max(1, Number(cardDef?.max || 10));
 		const indices = findDeckMatchIndices((me.deck as any) as string[], query, maxResults);
 		if (!indices.length) {
-			// Depuração: mostre amostra do deck e resolução de lookup para ajudar a diagnosticar
-			const sample: string[] = [];
-			for (let i = Math.max(0, (me.deck as any).length - 20); i < (me.deck as any).length; i += 1) {
-				const cid = String((me.deck as any)[i] || "");
-				if (!cid) continue;
-				const def = findCardDef(cid);
-				sample.push(`${i}:${cid}->${def ? def.name : "<undef>"}`);
-			}
-			const sampleText = sample.length ? sample.join(", ") : "<vazio>";
-			const msg = `${cardId}: nenhuma carta compatível encontrada no deck. deck-sample(last20): ${sampleText}`;
-			console.warn("[search_deck] ", msg);
-			broadcast("effect_log", { slot, cardId, effect, text: msg });
+			broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: nenhuma carta compatível encontrada no baralho.` });
 			return;
 		}
 		const options: ChoiceOption[] = indices.map((idx, order) => {
@@ -2026,7 +2027,7 @@ function triggerAutoEffects(
 				const found = String(me.deck[pick.pos] || "");
 				if (!found) return;
 				removeDeckCardAt(me, pick.pos);
-				me.hand.push(found);
+				addRevealedCardToHand(state, slot, cardId, found, broadcast);
 				if ((cardDef as any)?.shuffleAfter) {
 					const deckCards = Array.from(me.deck as ArrayLike<string>);
 					shuffle(deckCards);
@@ -2268,8 +2269,41 @@ function triggerAutoEffects(
 	}
 
 	if (effect === "aranhas_observadora") {
-		const searchDef = { ...(cardDef as any), effect: "search_deck", shuffleAfter: true } as CardDef;
-			triggerAutoEffects(state, slot, cardId, searchDef, broadcast, askChoice, context, summoned);
+		const deck = Array.from(me.deck).filter((cid): cid is string => !!cid);
+		const top = deck.splice(-(cardDef?.max ?? 5)).reverse();
+		const bottom: string[] = [];
+		const options = (): ChoiceOption[] => top.map((cid, index) => ({
+			id: `observadora-${index}`, label: cid, cardId: cid, side: slot, lane: "deck"
+		}));
+		const orderBottom = (showLast = false) => {
+			if (!top.length || (top.length === 1 && !showLast)) {
+				setDeckCards(me, [...bottom, ...top, ...deck]);
+				return;
+			}
+			const choices = options();
+			askChoice(slot, { title: `${cardId}: escolha a ${bottom.length + 1}ª carta a contar do fundo. A primeira escolhida será comprada por último.`, options: choices, allowCancel: false }, id => {
+				const index = choices.findIndex(option => option.id === id);
+				bottom.push(...top.splice(Math.max(0, index), 1));
+				orderBottom();
+			});
+		};
+		const choices = options().map(option => ({
+			...option, disabled: !cardNameIncludes(option.label, "Aranhas Negras"), disabledReason: "Não é Aranhas Negras"
+		}));
+		const first = choices.findIndex(option => !option.disabled);
+		if (first < 0) {
+			broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: nenhuma carta Aranhas Negras entre as ${top.length} cartas do topo.` });
+			orderBottom(true);
+			return;
+		}
+		askChoice(slot, { title: `${cardId}: escolha 1 carta Aranhas Negras para a mão`, options: choices, allowCancel: false }, id => {
+			const index = choices.findIndex(option => option.id === id && !option.disabled);
+			const [chosen] = top.splice(index < 0 ? first : index, 1);
+			setDeckCards(me, [...deck, ...top.slice().reverse()]);
+			addRevealedCardToHand(state, slot, cardId, chosen, broadcast);
+			broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: adicionou ${chosen} à mão.` });
+			orderBottom();
+		});
 		return;
 	}
 
@@ -2388,7 +2422,7 @@ function triggerAutoEffects(
 	}
 
 	if (effect === "ademais_spider_burst") {
-		broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: pode remover 4 marcadores Aranha para causar 3 de dano ao Escolhido inimigo uma vez por turno.` });
+		broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: pode remover 4 marcadores Aranha para causar 3 de dano a um personagem inimigo uma vez por turno.` });
 		return;
 	}
 
@@ -2808,7 +2842,7 @@ function resolveCardAction(state: MatchState, slot: Slot, cardId: string, target
 	finishStep();
 }
 
-function agiotaHandOptions(state: MatchState, slot: Slot, summoned: Record<Slot, Set<number>>): ChoiceOption[] {
+export function agiotaHandOptions(state: MatchState, slot: Slot, summoned: Record<Slot, Set<number>>): ChoiceOption[] {
 	const player = asPlayer(state, slot);
 	return Array.from(new Set(Array.from(player.hand, cardId => String(cardId || "")))).filter(cardId => {
 		const def = findCardDef(cardId);
@@ -3433,20 +3467,25 @@ export function activateLeaderPower(
 	}
 	if (cardHasEffectId(leaderDef, "ademais_spider_burst")) {
 		const spiderMarks = Number(player.leaderSpiderMarks || 0);
-		if (spiderMarks < 4) return false;
+		if (spiderMarks < 4 || !askChoice) return false;
 		const foeSlot = enemySlot(slot);
-		const foe = asPlayer(state, foeSlot) as any;
-		player.leaderSpiderMarks = spiderMarks - 4;
+		const foe = asPlayer(state, foeSlot);
+		const options = enemyCharacterOptions(state, slot, "ademais");
+		if (!options.length) return false;
 		player.leaderTapped = true;
-		applyDamageToLeader(foe, 3);
-		state.game.seq += 1;
-		broadcast("effect_log", {
-			slot,
-			cardId: leaderId,
-			effect: "ademais_spider_burst",
-			text: `${leaderId}: removeu 4 marcadores Aranha e causou 3 de dano no Escolhido inimigo.`
+		askChoice(slot, { title: `${leaderId}: escolha um personagem inimigo para causar 3 de dano`, options, allowCancel: true }, id => {
+			const pick = options.find(option => option.id === id);
+			if (!pick || pick.cardId !== (pick.pos == null ? foe.leaderId : foe.field[pick.pos])) {
+				player.leaderTapped = false;
+				return;
+			}
+			player.leaderSpiderMarks = spiderMarks - 4;
+			state.game.seq += 1;
+			if (pick.pos == null) applyDamageToLeader(foe, 3);
+			else damageAllyByEffect(state, foeSlot, pick.pos, 3, broadcast, askChoice);
+			broadcast("effect_log", { slot, cardId: leaderId, effect: "ademais_spider_burst", text: `${leaderId}: removeu 4 marcadores Aranha e causou 3 de dano em ${pick.cardId}.` });
+			if (foe.hp <= 0) finishMatch(state, foeSlot, "hp_zero", broadcast);
 		});
-		if (foe.hp <= 0) finishMatch(state, foeSlot, "hp_zero", broadcast);
 		return true;
 	}
 	if (cardHasEffectId(leaderDef, "leafae_vital_guard")) {
@@ -3514,7 +3553,13 @@ export function attack(
 	askChoice: AskChoiceFn
 ) {
 	const game = state.game;
-	if (!canAttackServer(state, slot, attackerPos, attacked, summoned)) return;
+	if (!canAttackServer(state, slot, attackerPos, attacked, summoned)) {
+		broadcast("effect_log", {
+			slot, cardId: asPlayer(state, slot).field[attackerPos], effect: "attack_rejected",
+			text: isFirstTurnForSlot(game, slot) ? "Não é possível atacar no primeiro turno." : "Ataque não realizado: o aliado não está disponível para atacar."
+		});
+		return;
+	}
 	const me = slot === "p1" ? game.p1 : game.p2;
 	const enemySlot: Slot = slot === "p1" ? "p2" : "p1";
 	const enemy = enemySlot === "p1" ? game.p1 : game.p2;

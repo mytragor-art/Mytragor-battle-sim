@@ -297,7 +297,7 @@ if (!root && (location.pathname === "/" || location.pathname === "/index.html"))
 		element("signed-in").hidden = !user;
 		element("password-form").hidden = !user || !recoveringPassword;
 		if (!supabase) { show("Contas ainda nao configuradas. O modo visitante continua disponivel."); return; }
-		if (!user) { show(enabled ? "Visitante. Entre para acessar seus baralhos em outros dispositivos." : releaseMessage()); return; }
+		if (!user) { show(enabled ? "Entre na sua conta ou crie uma para jogar solo ou multiplayer. Consultas e partidas como espectador continuam livres." : releaseMessage()); return; }
 		const { data, error } = await supabase.auth.getSession();
 		if (error) throw error;
 		if (accountStore.userId !== user) return;

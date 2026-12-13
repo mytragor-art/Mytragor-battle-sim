@@ -75,6 +75,7 @@ export function bindMatchHandlers(room, handlers) {
         handlers.onEffectChoice?.(msg);
     });
     room.onMessage("revealed_top_card", (msg) => handlers.onRevealTopCard?.(msg));
+    room.onMessage("revealed_hand_addition", msg => handlers.onHandAddition?.(msg));
     room.onMessage("opponent_reconnecting", (msg) => handlers.onOpponentReconnecting?.(msg));
     room.onMessage("opponent_reconnected", (msg) => handlers.onOpponentReconnected?.(msg));
     room.onMessage("choice_waiting", (msg) => {

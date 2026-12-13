@@ -106,9 +106,15 @@ export function scopedKey(key: string): string { return accountStore.key(key); }
 
 export async function accountAccessToken(): Promise<string | null> {
 	await accountReady;
-	if (!supabase || !accountStore.userId) return null;
+	if (configError) throw new Error(configError);
+	if (!supabase) return null;
+	await accountsRelease.refresh();
+	if (!accountStore.userId) {
+		if (!accountsRelease.state?.public_enabled) return null;
+		location.assign("/account.html");
+		throw new Error("Entre na sua conta ou crie uma para jogar.");
+	}
 	const owner = accountStore.userId;
-	await accountsRelease.require();
 	const { data, error } = await supabase.auth.getSession();
 	if (error) throw error;
 	if ((data.session?.user.id || null) !== owner || accountStore.userId !== owner) throw new Error("A conta mudou. Reentre na sala.");

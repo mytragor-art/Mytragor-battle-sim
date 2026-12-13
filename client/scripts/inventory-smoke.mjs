@@ -158,10 +158,9 @@ try {
 
 	const authA = await server.resolveInventory(tokenA);
 	const authB = await server.resolveInventory(tokenB);
-	const guest = await server.resolveInventory();
+	await assert.rejects(server.resolveInventory(), /crie uma para jogar/);
 	server.requireCosmetic(authA.items, "sleeve", "sleeve-only-a");
 	assert.throws(() => server.requireCosmetic(authB.items, "sleeve", "sleeve-only-a"));
-	assert.throws(() => server.requireCosmetic(guest.items, "sleeve", "sleeve-only-a"));
 	await assert.rejects(server.resolveInventory("forged.user.signature"), /sessao/);
 	const match = { p1: { accessories: { sleeve: "sleeve-only-a" } }, p2: { accessories: { playmat: "playmat-only-b" } }, inventoryTokens: { p1: tokenA, p2: tokenB } };
 	await server.validateMatchInventory(match);
@@ -175,7 +174,9 @@ try {
 	await assert.rejects(server.validateMatchInventory(match));
 	offline = false;
 	env.MYTRAGOR_INVENTORY_ENABLED = "false";
-	const oldMode = await server.resolveInventory();
+	await assert.rejects(server.resolveInventory(), /crie uma para jogar/);
+	await assert.rejects(server.resolveInventory("forged.user.signature"), /sessao/);
+	const oldMode = await server.resolveInventory(tokenA);
 	assert.equal(oldMode.items.length, 19);
 	assert.throws(() => server.requireCosmetic(oldMode.items, "sleeve", "sleeve-only-a"));
 	assert.throws(() => server.requireCosmetic(oldMode.items, "sleeve", "free-extra-1"));
@@ -214,6 +215,9 @@ try {
 		const address = httpServer.address();
 		assert.ok(address && typeof address !== "string");
 		const client = new Client(`ws://127.0.0.1:${address.port}`);
+		for (const name of ["lobby", "solo_lobby", "match", "solo_match"]) {
+			await assert.rejects(client.create(name, {}), /crie uma para jogar/);
+		}
 		await assert.rejects(client.create("match", { p1: { accessories: { sleeve: "sleeve-only-a" } } }));
 		await assert.rejects(client.create("solo_match", { inventoryTokens: { p1: tokenA }, bot: { accessories: { playmat: "playmat-only-b" } } }));
 		const a = track(await client.create("lobby", { accessToken: tokenA }));
@@ -229,7 +233,7 @@ try {
 		a.send("choose_deck", { deckId: "a", leaderId: "Valbrak", cards: [], accessories: { sleeve: "sleeve-only-a" } });
 		a.send("ready", { ready: true, accessToken: null });
 		b.send("ready", { ready: true, accessToken: tokenB });
-		assert.match((await loggedOut).message, /indisponivel/);
+		assert.match((await loggedOut).message, /crie uma para jogar/);
 		const startA = nextMessage(a, "start_match");
 		const startB = nextMessage(b, "start_match");
 		a.send("ready", { ready: true, accessToken: tokenA });

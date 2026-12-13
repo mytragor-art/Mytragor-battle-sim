@@ -97,6 +97,70 @@ for (const slot of ['p1', 'p2']) {
   }
 }
 
+for (const starter of ['p1', 'p2']) {
+  const second = starter === 'p1' ? 'p2' : 'p1';
+  for (const [slot, card, turn, expected] of [[starter, FOUR, 1, 0], [second, FOUR, 2, 0], [starter, FOUR, 3, 1], [second, FOUR, 4, 1]]) {
+    const opening = fixture(slot, card);
+    opening.state.game.starterSlot = starter;
+    opening.state.game.turn = turn;
+    opening.summoned[slot].add(0);
+    opening.run(0, { type: 'leader' });
+    opening.run(0, { type: 'leader' });
+    assert.equal(opening.events.filter(event => event.name === 'attack_resolved').length, expected, `${slot}: ${card}, turn ${turn}`);
+  }
+  const test = fixture(starter);
+  test.state.game.starterSlot = starter;
+  test.state.game.turn = 1;
+  test.run();
+  assert.equal(test.own.fieldTapped[0], false);
+  test.state.game.turn = 3;
+  test.run();
+  assert.equal(test.own.fieldTapped[0], true, `${starter}: first legal attack must resolve`);
+  assert.equal(test.events.filter(event => event.name === 'attack_resolved').length, 1);
+}
+
+{
+  const test = fixture('p2');
+  test.state.game.phase = 'PREP';
+  test.own.fragments = 0;
+  test.own.hand.push('Aranhas Negras, Novato');
+  for (let pos = 1; pos < 5; pos++) {
+    test.own.field[pos] = 'Gladiador Aposentado';
+    test.own.fieldHp[pos] = 8;
+  }
+  const bot = Object.create(SoloMatchRoom.prototype);
+  Object.defineProperty(bot, 'state', { value: test.state });
+  Object.assign(bot, {
+    summonedThisTurn: test.summoned, attackedThisTurn: test.attacked, triggeredLeaderThisTurn: test.triggered,
+    pendingChoices: new Map(), failedBotReplacementCardIds: new Set(), botActivationAttempts: new Map(), broadcastMatchEvent() {},
+    askChoice(_slot, request, resolve) { resolve(this.chooseBotOption(request)); }
+  });
+  bot.askChoice = bot.askChoice.bind(bot);
+  assert.equal(bot.pickBotReplacement(test.own.hand[0]), null);
+  assert.equal(bot.performBotPrep(), false, 'Do not activate Agiota for a refused replacement');
+  assert.equal(bot.performBotPrep(), false, 'Agiota must not retry a refused replacement forever');
+  assert.equal(test.own.fieldHp[0], 10);
+  bot.refreshInactivityTimer = () => {};
+  bot.queueBotTurn = () => {};
+  bot.runBotTurn();
+  assert.equal(test.state.game.phase, 'COMBAT', 'A full board must not stall preparation');
+  test.state.game.phase = 'PREP';
+  test.own.field[4] = '';
+  test.state.game.seq++;
+  assert.equal(bot.performBotPrep(), true);
+  assert.equal(test.own.field[4], 'Aranhas Negras, Novato');
+  test.summoned.p2.clear();
+  test.own.fieldHp[4] = 1;
+  test.own.fieldTapped[4] = true;
+  test.own.hand.push(FOUR);
+  test.own.fragments = 4;
+  bot.runBotTurn();
+  assert.equal(test.own.field[4], FOUR, 'A beneficial full-board replacement must complete');
+  assert.equal(test.own.grave.filter(id => id === 'Aranhas Negras, Novato').length, 1);
+  bot.runBotTurn();
+  assert.equal(test.state.game.phase, 'COMBAT', 'A successful replacement must not repeat');
+}
+
 for (const card of [LOW, FOUR, HIGH]) {
   const test = fixture('p2', card);
   const bot = Object.create(SoloMatchRoom.prototype);

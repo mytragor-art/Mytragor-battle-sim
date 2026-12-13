@@ -282,7 +282,12 @@ let activePileSide: BattleSide = "you";
 let activePileWhich: "deck" | "grave" | "banished" = "deck";
 let myTurnCount = 0;
 let enemyTurnCount = 0;
-let lastTurnMarker = "";
+function syncTurnCounts(turn: number, starterSlot: string): void {
+	const first = Math.ceil(turn / 2);
+	const second = Math.floor(turn / 2);
+	myTurnCount = starterSlot === slot ? first : second;
+	enemyTurnCount = starterSlot === slot ? second : first;
+}
 let lastMatchEndSeq = -1;
 let revealHideTimer: number | null = null;
 const clientDiagnosticRunId = typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -609,7 +614,7 @@ function hideRevealModal(): void {
 	}
 }
 
-function showRevealTopCardModal(payload: any): void {
+function showRevealCardModal(payload: { cardId: string; ownerSlot: string; sourceCardId: string }, addition = false): void {
 	const ui = ensureRevealModal();
 	if (!ui) return;
 	const cardId = String(payload?.cardId || "");
@@ -623,13 +628,13 @@ function showRevealTopCardModal(payload: any): void {
 		card?.filiacao ? `Filiação ${card.filiacao}` : ""
 	].filter(Boolean).join(" • ");
 	const description = String(card?.text || card?.description || "Sem descrição.").trim();
-	ui.title.textContent = `Topo revelado de ${owner}`;
+	ui.title.textContent = addition ? `Carta adicionada à mão • ${owner}` : `Topo revelado de ${owner}`;
 	ui.text.textContent = [source, card?.name || cardId, details, description].filter(Boolean).join("\n");
 	setThumbnailSource(ui.img, card?.img || CARD_BACK_ASSET);
 	ui.img.alt = card?.name || cardId;
 	ui.modal.style.display = "flex";
 	if (revealHideTimer) window.clearTimeout(revealHideTimer);
-	revealHideTimer = window.setTimeout(() => hideRevealModal(), 15_000);
+	revealHideTimer = window.setTimeout(() => hideRevealModal(), addition ? 4_000 : 15_000);
 }
 
 function diaryCardPlayed(msg: any): void {
@@ -1450,7 +1455,7 @@ function commitBoardAttackFrom(index: number): void {
 	if (view.selectedTargetEl) view.selectedTargetEl.textContent = "Líder inimigo";
 	rerenderCombatSelectionState();
 	selectAttacker(runtime, "you", index);
-	if (!document.querySelector(".slot.clickable")) {
+	if (!document.querySelector(".slot.combat-target")) {
 		resetBoardAttackSelection();
 		cancelBoardAttackSelection();
 	}
@@ -4130,8 +4135,9 @@ function bindActiveMatchRoom() {
 			if (!isSpectator) showEffectChoiceModal(msg);
 		},
 		onRevealTopCard: (msg) => {
-			if (!isSpectator) showRevealTopCardModal(msg);
+			if (!isSpectator) showRevealCardModal(msg);
 		},
+		onHandAddition: msg => showRevealCardModal(msg, true),
 		onOpponentReconnecting: showOpponentReconnecting,
 		onOpponentReconnected: showOpponentReconnected,
 		onError: (msg) => log("ERROR", msg),
@@ -4246,13 +4252,7 @@ function bindActiveMatchRoom() {
 			const enemy = slot === "p1" ? state?.game?.p2 : state?.game?.p1;
 			currentMyFragments = Number(my?.fragments ?? 0);
 			currentEnemyFragments = Number(enemy?.fragments ?? 0);
-			const turnMarker = `${String(state?.game?.turn || "")}::${String(state?.game?.turnSlot || "")}`;
-			if (turnMarker !== lastTurnMarker) {
-				lastTurnMarker = turnMarker;
-				const startedSide = sideFromServerSlot((state?.game?.turnSlot || "") as "p1" | "p2");
-				if (startedSide === "you") myTurnCount += 1;
-				if (startedSide === "ai") enemyTurnCount += 1;
-			}
+			syncTurnCounts(Number(state?.game?.turn ?? 0), state?.game?.starterSlot);
 			const hand = asStringArray(my?.hand);
 			currentMyHand = hand.slice();
 			currentMyDeck = asStringArray(my?.deck);
@@ -4566,8 +4566,9 @@ async function joinMatch() {
 				if (!isSpectator) showEffectChoiceModal(msg);
 			},
 			onRevealTopCard: (msg) => {
-				if (!isSpectator) showRevealTopCardModal(msg);
+				if (!isSpectator) showRevealCardModal(msg);
 			},
+			onHandAddition: msg => showRevealCardModal(msg, true),
 			onOpponentReconnecting: showOpponentReconnecting,
 			onOpponentReconnected: showOpponentReconnected,
 			onError: (msg) => log("ERROR", msg),
@@ -4682,13 +4683,7 @@ async function joinMatch() {
 				const enemy = slot === "p1" ? state?.game?.p2 : state?.game?.p1;
 				currentMyFragments = Number(my?.fragments ?? 0);
 				currentEnemyFragments = Number(enemy?.fragments ?? 0);
-				const turnMarker = `${String(state?.game?.turn || "")}::${String(state?.game?.turnSlot || "")}`;
-				if (turnMarker !== lastTurnMarker) {
-					lastTurnMarker = turnMarker;
-					const startedSide = sideFromServerSlot((state?.game?.turnSlot || "") as "p1" | "p2");
-					if (startedSide === "you") myTurnCount += 1;
-					if (startedSide === "ai") enemyTurnCount += 1;
-				}
+				syncTurnCounts(Number(state?.game?.turn ?? 0), state?.game?.starterSlot);
 				const hand = asStringArray(my?.hand);
 				currentMyHand = hand.slice();
 				currentMyDeck = asStringArray(my?.deck);

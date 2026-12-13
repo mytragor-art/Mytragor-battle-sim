@@ -44,4 +44,44 @@ check({ cost: 3, taunt: true, expected: false });
 check({ cost: 3, summoned: true, expected: false });
 check({ cost: 3, leader: 'ademais', expected: false });
 check({ cost: 5, leader: 'katsu', expected: true });
-console.log('Ranza combat: 12 selection/dispatch regression checks passed.');
+
+const attacks = [];
+const runtime = {
+  state: {
+    phase: 'combat', turnCount: { you: 2, ai: 2 },
+    you: { allies: [{ hp: 4, cost: 4 }, { hp: 4, cost: 2 }] },
+    ai: { allies: [{ hp: 3, tapped: false }] }
+  },
+  leaderIs: (side, key) => side === 'you' && key === 'ranza',
+  hasKw: () => false, serverAuthoritative: true,
+  onAttackResolved: selection => attacks.push(selection.idx)
+};
+const slots = runtime.state.you.allies.map((_, index) => ({
+  classList: { remove() {} },
+  onclick: () => battle.selectAttacker(runtime, 'you', index)
+}));
+document.querySelectorAll = selector => selector === '.slot.clickable' ? slots : [];
+const target = { type: 'ally', side: 'ai', index: 0 };
+const charging = { hp: 4, summonedThisTurn: true };
+const opening = { ...runtime, state: { ...runtime.state, turnCount: { you: 1, ai: 0 } },
+  hasKw: (_, keyword) => keyword === 'investida' };
+assert.equal(battle.canAttackCardQuiet(opening, 'you', charging), false);
+opening.state.turnCount.ai = 1;
+assert.equal(battle.canAttackCardQuiet(opening, 'you', charging), false);
+opening.state.turnCount.you = 2;
+assert.equal(battle.canAttackCardQuiet(opening, 'you', charging), true);
+opening.hasKw = () => false;
+assert.equal(battle.canAttackCardQuiet(opening, 'you', charging), false);
+slots[0].onclick();
+slots[1].onclick();
+assert.deepEqual(attacks, []);
+battle.resolveAttackOn(runtime, target);
+assert.deepEqual(attacks, [1]);
+slots[1].onclick();
+battle.endAttackCleanup(runtime);
+battle.resolveAttackOn(runtime, target);
+assert.deepEqual(attacks, [1]);
+slots[0].onclick();
+battle.resolveAttackOn(runtime, target);
+assert.deepEqual(attacks, [1], 'The first attacker cannot attack an untapped ally');
+console.log('Ranza combat: selection, switching, cancellation and dispatch passed.');

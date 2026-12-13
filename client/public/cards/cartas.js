@@ -57,12 +57,13 @@ const CARD_DEFS = [
     classe: 'Clérigo',
     tipo: 'Humano',
     filiacao: 'Sombras',
+    ac: 0,
     hp: 30,
     maxHp: 30,
     effectA: 'ademais_spider_mark',
     effectB: 'ademais_spider_burst',
     effect: 'ademais_spider_mark',
-    text: '• Quando um Aliado "Aranhas Negras" for convocado,\neste Escolhido recebe um marcador "Aranhas".\n\n• Uma vez por turno, você pode remover 4 marcadores\n"Aranhas" deste Escolhido, então cause 3 de dano ao\nEscolhido inimigo.'
+    text: '• Quando um Aliado "Aranhas Negras" for convocado,\neste Escolhido recebe um marcador "Aranhas".\n\n• Uma vez por turno, você pode remover 4 marcadores\n"Aranhas" deste Escolhido, então escolha 1\npersonagem inimigo e cause 3 de dano.'
   },
   {
     name: 'Ranza, o Arqueiro das Trevas',
@@ -104,13 +105,13 @@ const CARD_DEFS = [
     name: 'Cidadãos Unidos', key: 'token_povo', kind: 'ally', img: '/tokens/layout-cidadaotoken.ai.png', cost: 0, classe: 'Cidadão', tipo: 'Humano', filiacao: 'Arcana', ac: 1, hp: 1, maxHp: 1, damage: 1, atkBonus: 1, keywords: [], text: 'Token.'
   },
 	{
-    name: 'Aranhas Negras, Mascote', kind: 'ally', img: '/allies/layout-aranhasmascote.ai.png', cost: 7, classe: 'Criatura', tipo: 'Animal', filiacao: 'Sombras', ac: 0, hp: 5, maxHp: 5, damage: 3, atkBonus: 3, keywords: [], effect: 'aranhas_mascote', text: 'Quando este Aliado for convocado, crie até 2 Totens\n"Aranhas Negras", Criatura, Animal, vida 1, ataque 1 e\nResistência 1.'
+    name: 'Aranhas Negras, Mascote', kind: 'ally', img: '/allies/layout-aranhasmascote.ai.png', cost: 6, classe: 'Criatura', tipo: 'Animal', filiacao: 'Sombras', ac: 0, hp: 5, maxHp: 5, damage: 3, atkBonus: 3, keywords: [], effect: 'aranhas_mascote', text: 'Quando este Aliado for convocado, crie até 2 Totens\n"Aranhas Negras", Criatura, Animal, vida 1, ataque 1 e\nResistência 1.'
   },
   {
     name: 'Gladiador Aposentado', kind: 'ally', img: '/allies/layout-gladiadoraposentado.ai.png', cost: 7, classe: 'Cidadão', tipo: 'Humano', filiacao: 'Neutra', ac: 2, hp: 8, maxHp: 8, damage: 6, atkBonus: 6, keywords: [], text: ''
   },
   {
-    name: 'Aranhas Negras, Executor', kind: 'ally', img: '/allies/layout-aranhasexecutor.ai.png', cost: 5, classe: 'Ladino', tipo: 'Humano', filiacao: 'Sombras', ac: 1, hp: 6, maxHp: 6, damage: 3, atkBonus: 3, keywords: [],
+    name: 'Aranhas Negras, Executor', kind: 'ally', img: '/allies/layout-aranhasexecutor.ai.png', cost: 7, classe: 'Ladino', tipo: 'Humano', filiacao: 'Sombras', ac: 1, hp: 6, maxHp: 6, damage: 3, atkBonus: 3, keywords: [],
     // Ao entrar, permite banir uma carta; também fornece aura de +1 ATK a aliados com "Aranhas Negras" no nome
     effect: 'ban_on_enter', effectValue: 1, auraTarget: { nameIncludes: 'Aranhas Negras' }, auraScope: 'allies', auraProp: 'atk', text: 'Quando este Aliado for convocado, você pode deslocar\numa carta em campo.\nAliados com "Aranhas Negras" no nome, que você\ncontrola, recebe +1 de ataque.'
   },
@@ -136,10 +137,10 @@ const CARD_DEFS = [
   name: 'Gladiador Impenetrável', kind: 'ally', img: '/allies/layout-gladiadorimpenetravel.ai.png', cost: 4, classe: 'Guerreiro', tipo: 'Humano', filiacao: 'Marcial', ac: 1, hp: 7, maxHp: 7, damage: 1, atkBonus: 1, keywords: ['bloquear', 'provocar'], text: 'Interpor — Este personagem pode bloquear um ataque\ndirecionado a outro personagem.\nDesafio — Enquanto este aliado estiver Exaurido, seus\noponentes só podem atacar aliados com Desafio.'
   },
   {
-  name: 'Gladiador Ousado', kind: 'ally', img: '/allies/layout-gladiadorousado.ai.png', cost: 4, classe: 'Guerreiro', tipo: 'Humano', filiacao: 'Neutra', ac: 1, hp: 6, maxHp: 6, damage: 3, atkBonus: 3, keywords: ['provocar'], text: 'Desafio — Enquanto este aliado estiver Exaurido, seus\noponentes só podem atacar aliados com Desafio.'
+  name: 'Gladiador Ousado', kind: 'ally', img: '/allies/layout-gladiadorousado.ai.png', cost: 3, classe: 'Guerreiro', tipo: 'Humano', filiacao: 'Neutra', ac: 1, hp: 5, maxHp: 5, damage: 2, atkBonus: 2, keywords: ['provocar'], text: 'Desafio — Enquanto este aliado estiver Exaurido, seus\noponentes só podem atacar aliados com Desafio.'
   },
   {
-name: 'Tamanduá Guardião', kind: 'ally', img: '/allies/layout-tamanduaguardiao.ai.png', cost: 2, classe: 'Criatura', tipo: 'Animal', filiacao: 'Religioso', ac: 0, hp: 7, maxHp: 7, damage: 2, atkBonus: 2, keywords: ['provocar'], effect: '', text: 'Desafio — Enquanto este aliado estiver Exaurido, seus\noponentes só podem atacar aliados com Desafio.'
+name: 'Tamanduá Guardião', kind: 'ally', img: '/allies/layout-tamanduaguardiao.ai.png', cost: 2, classe: 'Criatura', tipo: 'Animal', filiacao: 'Religioso', ac: 0, hp: 6, maxHp: 6, damage: 1, atkBonus: 1, keywords: ['provocar'], effect: '', text: 'Desafio — Enquanto este aliado estiver Exaurido, seus\noponentes só podem atacar aliados com Desafio.'
   },
     {
     name: 'Leão Rei Sagrado', kind: 'ally', img: '/allies/layout-leaoreisagrado.ai.png', cost: 6, classe: 'Criatura', tipo: 'Animal', filiacao: 'Religioso', ac: 1, hp: 5, maxHp: 5, damage: 4, atkBonus: 4, keywords: [], effect: 'search_deck_animal_aura_atk', effectValue: 1, query: { maxCost: 4 }, auraTarget: { tipo: 'Animal' }, auraProp: 'atk', text: 'Quando este Aliado for convocado, adicione um aliado\n"Animal", custo 4 ou menos, do seu baralho para sua\nmão. Embaralhe seu baralho.\n\nEnquanto este Aliado estiver em campo, seus Aliados\n"Animal" recebem +1 de Ataque.'
@@ -266,7 +267,7 @@ name: 'Tamanduá Guardião', kind: 'ally', img: '/allies/layout-tamanduaguardiao
       tipo: 'Truque',
       filiacao: 'Marcial',
       effect: 'bem_treinado',
-      text: 'Quando um aliado do seu lado do for enviado para o\ncemitério: Escolha 1 aliado "Marcial" no seu cemitério\ne convoque-o para o campo.'
+      text: 'Quando um aliado do seu lado do campo for enviado\npara o cemitério: Escolha 1 Aliado "Marcial", "custo 5\nou menos", no seu cemitério e convoque-o para o\ncampo.'
     },
   {
     name: 'Tempestade Arcana', kind: 'env', img: '/envs/layout-tempestadearcana.ai.png', cost: 3, classe: '', tipo: 'Ambiente', filiacao: 'Arcana', effect: 'arcana_draw', text: 'Enquanto esta carta estiver em campo, jogadores cujo\nEscolhido seja "Arcano", compram 1 carta adicional na\nFase Inicial. Este efeito não é opcional.'
@@ -370,7 +371,7 @@ name: 'Tamanduá Guardião', kind: 'ally', img: '/allies/layout-tamanduaguardiao
   {
     name: 'Aranhas Negras, Observadora', kind: 'ally', img: '/allies/layout-aranhasobservadora.ai.png', cost: 1, classe: 'Cidadão', tipo: 'Elfo', filiacao: 'Sombras',
     ac: 0, hp: 2, maxHp: 2, damage: 1, atkBonus: 1,
-    effect: 'aranhas_observadora', query: { name: 'Aranhas Negras' }, max: 15, shuffleAfter: true, text: 'Quando este Aliado for convocado, procure no seu\nbaralho uma carta com "Aranhas Negras" no nome e\nadicione-a à sua mão. O efeito de "Aranhas Negras,\nObservadora" só pode ser ativada uma vez por turno.'
+    effect: 'aranhas_observadora', max: 5, text: 'Quando este Aliado for convocado, olhe 5 cartas do topo do\nseu baralho, escolha 1 carta com "Aranhas Negras" no\nnome e adicione-a à sua mão, então coloque as outras no\nfundo do baralho, na ordem que quiser. O efeito de\n"Aranhas Negras, Observadora" só pode ser ativada uma\nvez por turno.'
   },
   {
     name: 'Troca de Energia', kind: 'spell', img: '/spell/layout-trocaenergia.ai.png', cost: 4, classe: '', tipo: 'Magia', filiacao: 'Religioso',

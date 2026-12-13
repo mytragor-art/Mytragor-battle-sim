@@ -95,17 +95,17 @@ async function createPvp(card, attackerSlot = 'p1') {
   return { players, spectator, attackerSlot, card };
 }
 
-async function createSolo() {
+async function createSolo(starter = 'p1', botCard = 'Quebra-Aço') {
   const lobby = bind(await new Client(endpoint).create('solo_lobby'));
   await waitFor(() => lobby.slot === 'p1', 'solo lobby assignment');
   lobby.room.send('choose_deck', deck('Cão de Caça Feroz', 'solo-human'));
   lobby.room.send('choose_leader', { leaderId: leader });
-  lobby.room.send('choose_bot_deck', deck('Quebra-Aço', 'solo-bot'));
+  lobby.room.send('choose_bot_deck', deck(botCard, 'solo-bot'));
   lobby.room.send('ready', { ready: true });
   await waitFor(() => lobby.start, 'solo lobby handoff');
   const human = bind(await new Client(endpoint).joinById(lobby.start.matchRoomId,
     { joinToken: lobby.start.joinToken }), 'p1');
-  await opening([human]);
+  await opening([human], starter);
   return { players: [human], spectator: null, attackerSlot: 'p1', card: 'Cão de Caça Feroz' };
 }
 
@@ -273,9 +273,42 @@ async function scenario(name, run) {
   }
 }
 
+async function firstP2Attack(solo) {
+  const card = 'Aranhas Negras, Novato';
+  const { players } = solo ? await createSolo('p2', card) : await createPvp(card, 'p2');
+  const observer = players[0];
+  assert.equal(observer.state.game.starterSlot, 'p2');
+  const resolved = () => observer.events.find(event => event.type === 'attack_resolved');
+  const deadline = Date.now() + 60000;
+  while (!resolved() && Date.now() < deadline) {
+    const { turn, turnSlot, phase } = observer.state.game;
+    assert.ok(turn <= 3, 'P2 must attack on its first legal combat');
+    const active = players.find(player => player.slot === turnSlot);
+    if (!active) { await sleep(40); continue; }
+    if (turn === 1 && phase === 'PREP') {
+      active.room.send('play_card', { cardId: card, cardKind: 'ally', targetPos: 0 });
+      await waitFor(() => active.state.game.p2.field[0] === card, 'opening ally');
+    }
+    if (turn === 3 && phase === 'COMBAT') {
+      active.room.send('attack', { attackerPos: 0, target: 'leader' });
+      await waitFor(resolved, 'first P2 attack');
+      break;
+    }
+    active.room.send(phase === 'END' ? 'end_turn' : 'next_phase');
+    await waitFor(() => observer.state.game.phase !== phase || observer.state.game.turn !== turn, 'phase changes');
+  }
+  assert.equal(resolved()?.payload.attackerSlot, 'p2');
+  assert.equal(resolved().payload.attackerPos, 0);
+  assert.equal(observer.state.game.turn, 3);
+  return { turn: 3, attacker: 'p2' };
+}
+
 async function main() {
   const response = await fetch(`${http}/matches`);
   assert.equal(response.status, 200);
+  await scenario('pvp-p2-first-attack', () => firstP2Attack(false));
+  await scenario('solo-p2-first-attack', () => firstP2Attack(true));
+  if (process.argv.includes('--first-attack')) return;
   await scenario('pvp-combat-and-reconnection', async () => playToEnd(
     await createPvp('Cão de Caça Feroz'), { reconnectPrep: true }));
   await scenario('pvp-spell-victory-and-pending-choice-reconnection', async () => playToEnd(
