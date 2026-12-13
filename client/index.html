@@ -1158,7 +1158,7 @@
     .campaignInlineButton{ display:inline-flex; }
     .campaignShelf{ display:block; padding-top:0; border-top:1px solid #514735; }
     .campaignHeading{ margin:0; padding:16px 6px; color:#cbb887; font:600 12px/1.5 "Cinzel",Georgia,serif; text-align:left; }
-    .campaignGallery{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; padding-top:4px; }
+    .campaignGallery{ max-width:480px; margin-inline:auto; padding-top:4px; }
     .campaignShelfBanner{ background:#101217; border-color:#514735; }
     .campaignShelfBanner img{ width:100%; max-height:none; height:auto; }
     .campaignVisit{ display:block; padding-top:14px; text-align:center; color:#f0d496; font-size:13px; text-underline-offset:4px; }
@@ -1174,7 +1174,6 @@
       .startStack > .playMode{ min-height:98px; font-size:13px; padding:12px 6px; }
       .startStack > .gold-btn:not(.playMode), .startStack > .statsLink{ min-height:82px; font-size:10px; padding:10px 4px; }
       .statsLinkTitle{ font-size:10px; }
-      .campaignGallery{ grid-template-columns:1fr; }
       .campaignHeading{ padding:15px 12px; font-size:11px; }
       .campaignGallery{ padding:0 12px; }
     }
@@ -1218,15 +1217,6 @@
       <div class="campaignRail">
         <a class="campaignRailBanner" href="https://meeplestarter.com.br/mytragor" target="_blank" rel="noopener noreferrer" aria-label="Abrir a campanha de Mytragor na MeepleStarter">
           <img src="/meeplestarter-pre-campanha.png" alt="Campanha de Mytragor na MeepleStarter" />
-        </a>
-      </div>
-    </div>
-  </aside>
-  <aside class="adReserveRail right">
-    <div class="adReserveInner">
-      <div class="campaignRail">
-        <a class="campaignRailBanner" href="https://meeplestarter.com.br/mytragor" target="_blank" rel="noopener noreferrer" aria-label="Abrir as metas sociais de Mytragor na MeepleStarter">
-          <img src="/meeplestarter-metas-sociais.png" alt="Metas sociais da campanha de Mytragor" />
         </a>
       </div>
     </div>
@@ -1282,9 +1272,6 @@
           <div class="campaignGallery">
           <a class="campaignShelfBanner" href="https://meeplestarter.com.br/mytragor" target="_blank" rel="noopener noreferrer">
             <img src="/meeplestarter-pre-campanha.png" alt="Campanha de Mytragor na MeepleStarter" />
-          </a>
-          <a class="campaignShelfBanner" href="https://meeplestarter.com.br/mytragor" target="_blank" rel="noopener noreferrer">
-            <img src="/meeplestarter-metas-sociais.png" alt="Metas sociais da campanha de Mytragor" />
           </a>
           </div>
           <a class="campaignVisit" href="https://meeplestarter.com.br/mytragor" target="_blank" rel="noopener noreferrer">Visitar a campanha ↗</a>
