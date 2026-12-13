@@ -20,9 +20,12 @@ export default defineConfig(({ mode }) => {
 	return {
 	plugins: [{
 		name: "account-public-pages",
-		transformIndexHtml(html) {
-			if (html.includes('src="/src/account.ts"')) return;
-			return [{ tag: "script", attrs: { type: "module", src: "/src/account.ts" }, injectTo: "body" }];
+		transformIndexHtml: {
+			order: "pre",
+			handler(html) {
+				if (html.includes('src="/src/account.ts"')) return;
+				return [{ tag: "script", attrs: { type: "module", src: "/src/account.ts" }, injectTo: "body" }];
+			}
 		},
 		configureServer(server) {
 			server.middlewares.use((request, _response, next) => {
