@@ -26,6 +26,22 @@ declare global {
 window.MytragorAccount = bridge;
 window.dispatchEvent(new Event("mytragor:account-ready"));
 
+const guestNotice = document.getElementById("guest-play-notice");
+if (guestNotice) {
+	guestNotice.innerHTML = `
+		<div style="padding:12px 16px;border:1px solid #82704b;border-radius:8px;background:#171c29;color:#fff0cf;text-align:center;font:15px/1.5 sans-serif">
+			<strong>Agora é preciso entrar na conta para jogar contra a IA ou outros jogadores.</strong><br>
+			Ainda não tem conta? Cadastre-se e confirme seu e-mail. Você pode assistir às partidas sem login.<br>
+			<a href="/account.html" style="display:inline-block;padding:8px 16px;margin-top:8px;border-radius:6px;background:#f5c96a;color:#211709;font-weight:bold">Entrar ou criar conta</a>
+		</div>`;
+	const updateGuestNotice = () => {
+		guestNotice.hidden = !accountsRelease.state?.public_enabled || Boolean(accountStore.userId);
+	};
+	window.addEventListener("mytragor:release-change", updateGuestNotice);
+	window.addEventListener("mytragor:account-change", updateGuestNotice);
+	void accountReady.then(updateGuestNotice).catch(reportAccountError);
+}
+
 const root = document.getElementById("account-root");
 if (!root && (location.pathname === "/" || location.pathname === "/index.html")) {
 	const link = document.createElement("a");

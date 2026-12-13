@@ -463,6 +463,18 @@ try {
 	for (const action of ["signup", "reset", "resend", "new-password"]) {
 		assert.deepEqual((await accountPage(action, { signedIn: action === "new-password", recoveringPassword: action === "new-password" })).redirects, [], `${action} preserves its current flow`);
 	}
+	for (const pagePath of ["/", "/lobby.html", "/solo-lobby.html"]) {
+		const guest = await accountPage(null, { hasAccountRoot: false, pagePath, releaseEnabled: false });
+		const notice = guest.elements.get("guest-play-notice");
+		assert.equal(notice.hidden, true);
+		guest.runtime.accountsRelease.state = { enabled: true, public_enabled: true };
+		guest.browserWindow.dispatchEvent({ type: "mytragor:release-change" });
+		assert.equal(notice.hidden, false);
+		assert.match(notice.innerHTML, /href="\/account.html"/);
+		guest.runtime.accountStore.userId = "player";
+		guest.browserWindow.dispatchEvent({ type: "mytragor:account-change" });
+		assert.equal(notice.hidden, true);
+	}
 	for (const pagePath of ["/", "/index.html"]) {
 		const home = await accountPage(null, { signedIn: true, hasAccountRoot: false, pagePath });
 		assert.equal(home.links.length, 1, "Home shows one account link");

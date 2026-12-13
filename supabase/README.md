@@ -210,7 +210,9 @@ está em `feature/database-statistics`. Não publicar apenas o cliente.
 - A abertura pública torna o login obrigatório para entrar em salas e iniciar
   partidas solo e multiplayer, inclusive privadas. Antes dela, visitantes podem
   jogar. Consultas e espectadores continuam livres; partidas em curso não são
-  interrompidas. Em produção, configure o Supabase mesmo com o inventário desligado.
+  interrompidas. A partir da abertura, a página inicial e os dois lobbies mostram
+  aos visitantes um aviso com o link para entrar ou criar conta.
+  Em produção, configure o Supabase mesmo com o inventário desligado.
 - O estado é calculado em cada consulta pelo relógio do PostgreSQL. Não há
   cron, contador do navegador, flag de build ou parâmetro de horário do cliente
   capaz de antecipar o lançamento.
