@@ -267,7 +267,7 @@ export class MatchRoom extends Room<MatchState> {
 	private autoAdvanceFromInitial() {
 		if (this.state.game.phase !== "INITIAL") return;
 		if (this.pendingChoices.size > 0) return;
-		nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload));
+		nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload), this.askChoice);
 		this.publishSpectatorState();
 		this.refreshInactivityTimer();
 	}
@@ -462,7 +462,7 @@ export class MatchRoom extends Room<MatchState> {
 
 		this.onMessage("next_phase", (client) => this.safeRun("next_phase", () => {
 			if (!this.isValidTurnAction(client, ["INITIAL", "PREP", "COMBAT"])) return;
-			nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload));
+			nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload), this.askChoice);
 			this.publishSpectatorState();
 			if (this.state.phase === "INITIATIVE" && this.clients.length === 2 && this.state.initiativeStatus === "WAITING") this.startInitiative();
 			this.refreshInactivityTimer();

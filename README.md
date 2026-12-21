@@ -125,8 +125,21 @@ npm.cmd run build:prod
 Os builds do cliente agora regeneram automaticamente as miniaturas em `client/public/publicadas` antes do `vite build`.
 Isso evita que a grade do deckbuilder e de decks salvos fique com thumbs antigas quando a arte original muda mantendo o mesmo nome.
 Para atualizar somente as miniaturas dos equipamentos, execute `npm.cmd run assets:thumbs -- --folders equip` na pasta `client`.
+Para as artes dos aliados, execute `npm.cmd run assets:thumbs -- --folders allies`.
 Ao substituir artes mantendo os nomes, atualize também `ASSET_CACHE_VERSION` no jogo (`client/src/pages/game.ts` e `game.js`)
-e em `client/public/ui/deckShared.js`, junto da versão desse script em `deckbuilder.html` e `decks_salvos.html`, para invalidar o cache do navegador.
+e em `client/public/ui/deckShared.js`, junto da versão desse script em `deckbuilder.html` e `decks_salvos.html` e de `cartas.js` nas páginas do jogo e lobbies, para invalidar o cache do navegador.
+
+As 36 artes novas de aliados usam a ordem **Ataque → Resistência → Vida**, também aplicada à barra em campo e às prévias do jogo e do deckbuilder (desktop e celular).
+Esta atualização é visual: os valores e efeitos do catálogo continuam valendo, mesmo quando a impressão da nova arte diverge. Os identificadores antigos das imagens continuam reconhecidos.
+Em toda troca de layout, compare também o texto impresso com o catálogo e com o efeito implementado, não apenas os atributos. OCR é auxiliar: confirme a leitura na imagem, desconsidere o texto narrativo e separe redação equivalente de mudança de regra.
+Os textos equivalentes das novas artes foram alinhados ao catálogo. A arte corrigida de Aerin Nieloy agora corresponde ao jogo: Interpor e +1 de Vida para Cidadãos, com Ataque 2, Resistência 1 e Vida 6. A miniatura e o cache da arte foram atualizados sem mudar suas regras.
+Charlatão da Vila teve a mudança de regra confirmada: ao ser convocado, o jogador pode recusar a compra e o descarte sem consumir a ativação. Ao aceitar, compra 1 e deve descartar 1; o efeito só pode ser ativado uma vez por turno, mesmo entre cópias.
+As 14 novas artes de Escolhidos, Ambientes e Equipamentos também estão integradas. Gere suas miniaturas com `npm.cmd run assets:thumbs -- --folders chosens,envs,equip`. Baralhos salvos com as imagens antigas dos quatro Escolhidos exibem as novas artes sem alterar seus dados.
+Catedral Ensolarada agora oferece +2 de Vida a um aliado do próprio lado na Preparação, inclusive quando entra em campo nessa fase. O bônus expira no início do próximo turno do jogador e não conta como cura; duas Catedrais não acumulam o bônus.
+Nesta leva, foram confirmadas a mudança de regra da Catedral e a correção do custo do Orbe de Absorção para **4 fragmentos**. A nova imagem de Campos Ensanguentados já traz o nome correto; sua miniatura e o cache foram atualizados.
+Pendências nas artes: Leafae e Redoma Santa imprimem cura apenas do próprio lado, enquanto o jogo mantém aliados em campo; Orbe de Absorção imprime deslocamento obrigatório, mas o jogo mantém a escolha opcional, sem mudança autorizada nesse efeito.
+Valide com `node --test scripts/card-layout-smoke.mjs scripts/stable-rendering-smoke.mjs scripts/deck-insights-smoke.mjs` na pasta `client`.
+Para as regras, compile o servidor (`npm.cmd run build` em `server`) e rode `node --test scripts/activation-engine-smoke.mjs scripts/aranhas-engine-smoke.mjs scripts/field-choice-catalog-smoke.mjs` em `client`. O teste de escolhas do Agiota usa a ativação direta no campo, seguida da escolha da carta na mão e do alvo do efeito.
 
 ## Ranza: revisão de balanceamento
 

@@ -101,7 +101,7 @@ type LaneTransferSnapshot = {
 const cardDefs = (window as Window & { CARD_DEFS?: CardDef[] }).CARD_DEFS ?? [];
 const cardLookup = new Map<string, CardDef>();
 const CARD_BACK_ASSET = "ui/layout-background.ai.png";
-const ASSET_CACHE_VERSION = "2026-12-04-ranza-1";
+const ASSET_CACHE_VERSION = "2026-12-20-leaders-envs-equip-2";
 const MULLIGAN_TIMEOUT_MS = 40_000;
 const MATCH_RECONNECT_MAX_ATTEMPTS = 15;
 const MOBILE_PREVIEW_FAB_POSITION_KEY = "mytragor_mobile_preview_fab_position";
@@ -1056,9 +1056,9 @@ function getBaseAllyInspectorStats(card: CardDef | undefined): Array<{ label: st
 	const baseAttack = Number(card?.atkBonus || card?.damage || 0);
 	const baseResistance = Number(card?.ac || 0);
 	return [
-		{ label: "Vida", value: String(baseHp) },
 		{ label: "Ataque", value: String(baseAttack) },
-		{ label: "Resistência", value: String(baseResistance) }
+		{ label: "Resistência", value: String(baseResistance) },
+		{ label: "Vida", value: String(baseHp) }
 	];
 }
 
@@ -1077,9 +1077,9 @@ function getFallbackFieldInspectorStats(view: InspectorView, card: CardDef | und
 	const marcialBonus = getMarcialBattleBonus(view.cardId, view.side as BattleSide, view.index || 0);
 	const attackValue = baseAttack + marcialBonus;
 	const out: Array<{ label: string; value: string; tone?: "good" | "bad" | "neutral" | "gold" }> = [
-		{ label: "Vida", value: `${currentHp}/${baseHp}` },
 		{ label: "Ataque", value: formatStatWithDelta(attackValue, baseAttack), tone: attackValue > baseAttack ? "good" : "neutral" },
-		{ label: "Resistência", value: String(baseResistance) }
+		{ label: "Resistência", value: String(baseResistance) },
+		{ label: "Vida", value: `${currentHp}/${baseHp}` }
 	];
 	if (marcialBonus > 0) out.push({ label: "Bônus Marcial", value: `+${marcialBonus}`, tone: "gold" });
 	return out;
@@ -1096,9 +1096,9 @@ function getYohanInspectorStats(view: InspectorView, card: CardDef): Array<{ lab
 	const resistance = getFieldResistanceValue(view.side as BattleSide, index, view.cardId);
 	const marcialBonus = getMarcialBattleBonus(view.cardId, view.side as BattleSide, index);
 	const out: Array<{ label: string; value: string; tone?: "good" | "bad" | "neutral" | "gold" }> = [
-		{ label: "Vida", value: `${currentHp}/${baseHp}` },
 		{ label: "Ataque", value: formatStatWithDelta(attack, baseAttack), tone: attack > baseAttack ? "good" : "neutral" },
-		{ label: "Resistência", value: formatStatWithDelta(resistance, baseResistance), tone: resistance > baseResistance ? "good" : "neutral" }
+		{ label: "Resistência", value: formatStatWithDelta(resistance, baseResistance), tone: resistance > baseResistance ? "good" : "neutral" },
+		{ label: "Vida", value: `${currentHp}/${baseHp}` }
 	];
 	if (marcialBonus > 0) out.push({ label: "Bônus Marcial", value: `+${marcialBonus}`, tone: "gold" });
 	return out;
@@ -1131,18 +1131,18 @@ function getInspectorStats(view: InspectorView | null): Array<{ label: string; v
 		const marcialBonus = getMarcialBattleBonus(view.cardId, view.side, view.index);
 		const hpValue = maxHp === baseHp ? `${currentHp}/${maxHp}` : `${currentHp}/${maxHp} (${maxHp > baseHp ? "+" : ""}${maxHp - baseHp})`;
 		const out: Array<{ label: string; value: string; tone?: "good" | "bad" | "neutral" | "gold" }> = [
-			{ label: "Vida", value: hpValue, tone: currentHp < maxHp ? (currentHp / Math.max(1, maxHp) <= 0.5 ? "bad" : "neutral") : (maxHp > baseHp ? "good" : "neutral") },
 			{ label: "Ataque", value: String(attack), tone: attack > baseAttack ? "good" : (attack < baseAttack ? "bad" : "neutral") },
-			{ label: "Resistência", value: formatStatWithDelta(resistance, baseResistance), tone: resistance > baseResistance ? "good" : (resistance < baseResistance ? "bad" : "neutral") }
+			{ label: "Resistência", value: formatStatWithDelta(resistance, baseResistance), tone: resistance > baseResistance ? "good" : (resistance < baseResistance ? "bad" : "neutral") },
+			{ label: "Vida", value: hpValue, tone: currentHp < maxHp ? (currentHp / Math.max(1, maxHp) <= 0.5 ? "bad" : "neutral") : (maxHp > baseHp ? "good" : "neutral") }
 		];
 		if (marcialBonus > 0) out.push({ label: "Bônus Marcial", value: `+${marcialBonus}`, tone: "gold" });
 		return out;
 	}
 	if (view.lane === "support") {
 		return [
-			Number((card as any)?.hpBonus || 0) ? { label: "Vida", value: `+${Number((card as any)?.hpBonus || 0)}`, tone: "good" } : null,
 			Number((card as any)?.atkBonus || 0) ? { label: "Ataque", value: `+${Number((card as any)?.atkBonus || 0)}`, tone: "good" } : null,
 			Number((card as any)?.acBonus || 0) ? { label: "Resistência", value: `+${Number((card as any)?.acBonus || 0)}`, tone: "good" } : null,
+			Number((card as any)?.hpBonus || 0) ? { label: "Vida", value: `+${Number((card as any)?.hpBonus || 0)}`, tone: "good" } : null,
 			Number((card as any)?.dmgBonus || 0) ? { label: "Dano", value: `+${Number((card as any)?.dmgBonus || 0)}`, tone: "gold" } : null
 		].filter(Boolean) as Array<{ label: string; value: string; tone?: "good" | "bad" | "neutral" | "gold" }>;
 	}
@@ -2426,7 +2426,6 @@ function appendAllyStatsBar(cardEl: HTMLElement, values: { hp: number; maxHp: nu
 	hpValue.textContent = String(values.hp);
 	hpTag.appendChild(hpIcon);
 	hpTag.appendChild(hpValue);
-	bar.appendChild(hpTag);
 
 	const attackTag = document.createElement("div");
 	attackTag.className = "allyStatTag allyStatTag--attack";
@@ -2451,6 +2450,7 @@ function appendAllyStatsBar(cardEl: HTMLElement, values: { hp: number; maxHp: nu
 	resistanceTag.appendChild(resistanceIcon);
 	resistanceTag.appendChild(resistanceValue);
 	bar.appendChild(resistanceTag);
+	bar.appendChild(hpTag);
 
 	cardEl.appendChild(bar);
 }

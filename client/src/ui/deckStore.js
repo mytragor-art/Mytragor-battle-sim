@@ -2,10 +2,10 @@
 import { accountReady, accountStore, reportAccountError } from "../account/runtime";
 const PLAY_DECK_KEY = "mytragor_play_deck";
 const LEADER_ART_BY_KEY = {
-    valbrak: "/chosens/layout-valbrak.ai.png",
-    katsu: "/chosens/layout-katsuvingador.ai.png",
-    leafae: "/chosens/layout-leafaefloresta.ai.png",
-    ademais: "/chosens/layout-ademais.ai.png"
+    valbrak: "/chosens/layout-escolhido_valbrak.png",
+    katsu: "/chosens/layout-escolhido_katsuvingador.png",
+    leafae: "/chosens/layout-escolhido_leafaefloresta.png",
+    ademais: "/chosens/layout-escolhido_Ademais.png"
 };
 export function resolveDeckAssetPath(path, fallback = "/publicadas/ui/layout-background.ai.thumb.webp") {
     const assetPath = String(path || "").trim();
@@ -16,9 +16,9 @@ export function resolveDeckAssetPath(path, fallback = "/publicadas/ui/layout-bac
     return `/${assetPath.replace(/^(?:\.\.\/|\.\/)+/, "")}`;
 }
 export function resolveLeaderArtwork(deck) {
-    if (deck.leaderImg)
+    if (deck.leaderImg && !/(^|\/)layout-(valbrak|katsuvingador|leafaefloresta|ademais)\.ai\.png(?:[?#].*)?$/i.test(deck.leaderImg))
         return resolveDeckAssetPath(deck.leaderImg);
-    const leaderKey = `${deck.leaderKey || ""} ${deck.leaderName || ""}`.toLowerCase();
+    const leaderKey = `${deck.leaderKey || ""} ${deck.leaderName || ""} ${deck.leaderImg || ""}`.toLowerCase();
     const artwork = Object.entries(LEADER_ART_BY_KEY).find(([key]) => leaderKey.includes(key))?.[1];
     return artwork || "/publicadas/ui/layout-background.ai.thumb.webp";
 }

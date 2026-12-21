@@ -36,6 +36,7 @@ export class PlayerGameState extends Schema {
 	@type("number") leaderVitalMarks: number = 0;
 	@type("number") leaderSpiderMarks: number = 0;
 	@type("number") valbrakDrawTurn: number = -1;
+	@type("number") charlataoTriggerTurn: number = -1;
 	@type("number") sedeVingancaTurn: number = 0;
 
 	@type("number") fragments: number = 0;

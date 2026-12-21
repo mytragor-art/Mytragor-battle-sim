@@ -119,7 +119,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 		this.activeChoiceSessionId = null;
 		if (this.state.phase === "FINISHED") return;
 		if (this.state.game.turnSlot === "p2" && this.state.game.phase !== "END") {
-			nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload));
+			nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload), this.askChoice);
 		}
 		this.refreshInactivityTimer();
 		this.queueBotTurn(BOT_PHASE_DELAY_MS);
@@ -1441,7 +1441,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 		);
 		this.pendingMulligans = { p1: null, p2: null };
 		if (this.state.game.phase === "INITIAL") {
-			nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload));
+			nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload), this.askChoice);
 		}
 		this.refreshInactivityTimer();
 		this.queueBotTurn();
@@ -1715,7 +1715,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 				if (this.activeChoiceSessionId) return;
 				if (this.pendingChoices.size > 0) return;
 				if (this.state.game.turnSlot !== "p1" || this.state.game.phase !== "INITIAL") return;
-				nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload));
+				nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload), this.askChoice);
 				this.refreshInactivityTimer();
 				this.queueBotTurn();
 				});
@@ -1885,7 +1885,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 		if (this.pendingChoices.size > 0 || this.activeChoiceSessionId) return;
 
 		if (this.state.game.phase === "INITIAL") {
-			nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload));
+			nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload), this.askChoice);
 			this.refreshInactivityTimer();
 			this.queueBotTurn(BOT_PHASE_DELAY_MS);
 			return;
@@ -1895,7 +1895,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 			const madeAction = this.performBotPrep();
 			if (this.state.game.phase === "PREP" && this.pendingChoices.size === 0 && !this.activeChoiceSessionId) {
 				if (!madeAction) {
-					nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload));
+					nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload), this.askChoice);
 					this.refreshInactivityTimer();
 					this.queueBotTurn(BOT_PHASE_DELAY_MS);
 					return;
@@ -1910,7 +1910,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 			const madeAction = this.performBotCombat();
 			if (this.state.game.phase === "COMBAT" && this.pendingChoices.size === 0 && !this.activeChoiceSessionId) {
 				if (!madeAction) {
-					nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload));
+					nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload), this.askChoice);
 					this.refreshInactivityTimer();
 					this.queueBotTurn(BOT_PHASE_DELAY_MS);
 					return;
@@ -2023,7 +2023,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 		this.onMessage("next_phase", (client) => {
 			this.safeRun("next_phase", () => {
 			if (!this.isValidTurnAction(client, ["INITIAL", "PREP", "COMBAT"])) return;
-			nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload));
+			nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload), this.askChoice);
 			this.refreshInactivityTimer();
 			this.queueBotTurn();
 			}, client);

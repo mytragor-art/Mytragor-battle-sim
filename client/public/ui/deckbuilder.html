@@ -1982,8 +1982,8 @@
     </div>
   </div>
 
-  <script src="../cards/cartas.js?v=2026-12-04-ranza-1"></script>
-  <script src="./deckShared.js?v=2026-12-04-ranza-1"></script>
+  <script src="../cards/cartas.js?v=2026-12-20-texts-4"></script>
+  <script src="./deckShared.js?v=2026-12-20-leaders-envs-equip-2"></script>
   <script src="./accessoryCatalog.js"></script>
   <script type="module" src="/static/account.js"></script>
   <script src="./deckCode.js?v=2026-11-25-1"></script>
@@ -2069,10 +2069,10 @@
       LEADERS = window.CARD_DEFS.filter(c => c.kind === 'leader').map(c => c);
     } else {
       LEADERS = [
-        { name: 'Valbrak', img: '../chosens/layout-valbrak.ai.png', filiacao: 'Arcana' },
-        { name: 'Katsu', img: '../chosens/layout-katsuvingador.ai.png', filiacao: 'Marcial' },
-        { name: 'Leafae', img: '../chosens/layout-leafaefloresta.ai.png', filiacao: 'Religioso' },
-        { name: 'Ademais, Aranhas Negras', img: '../chosens/layout-ademais.ai.png', filiacao: 'Sombras' }
+        { name: 'Valbrak', img: '../chosens/layout-escolhido_valbrak.png', filiacao: 'Arcana' },
+        { name: 'Katsu', img: '../chosens/layout-escolhido_katsuvingador.png', filiacao: 'Marcial' },
+        { name: 'Leafae', img: '../chosens/layout-escolhido_leafaefloresta.png', filiacao: 'Religioso' },
+        { name: 'Ademais, Aranhas Negras', img: '../chosens/layout-escolhido_Ademais.png', filiacao: 'Sombras' }
       ];
     }
 
@@ -2194,9 +2194,9 @@
         }
       } else if (card.kind === 'ally') {
         const values = [
-          ['Vida', card.hp ?? card.maxHp],
           ['Ataque', card.damage ?? card.atkBonus],
-          ['Resistência', card.ac]
+          ['Resistência', card.ac],
+          ['Vida', card.hp ?? card.maxHp]
         ];
         values.forEach(([label, value]) => {
           if (value == null) return;
@@ -2221,9 +2221,9 @@
         if (vida != null) stats.push(`Vida: ${vida}`);
       } else if (card.kind === 'ally') {
         const values = [
-          ['Vida', card.hp ?? card.maxHp],
           ['Ataque', card.damage ?? card.atkBonus],
-          ['Resistência', card.ac]
+          ['Resistência', card.ac],
+          ['Vida', card.hp ?? card.maxHp]
         ];
         values.forEach(([label, value]) => {
           if (value != null) stats.push(`${label}: ${value}`);

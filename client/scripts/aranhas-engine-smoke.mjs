@@ -107,7 +107,7 @@ for (const [source, target, cancel] of [
   p1.hand.push('Charlatão da Vila', guardian);
   p1.deck.push(gladiator);
   playCard(state, 'p1', 'Charlatão da Vila', 0, 'ally', name => assert.notEqual(name, 'revealed_hand_addition'),
-    sets(), sets(), (_, request, resolve) => resolve(request.options.find(o => o.cardId === guardian).id));
+    sets(), sets(), (_, request, resolve) => resolve(request.options.find(o => o.id === 'draw-discard' || o.cardId === guardian).id));
   assert.deepEqual(Array.from(p1.hand), [gladiator]);
 }
 

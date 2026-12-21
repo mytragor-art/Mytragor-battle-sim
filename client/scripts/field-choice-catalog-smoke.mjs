@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const require = createRequire(import.meta.url);
 const { MatchState } = require('../../server/dist/rooms/schema/MatchState.js');
-const { playCard, activateLeaderPower, endTurn } = require('../../server/dist/rooms/match/matchEngine.js');
+const { playCard, activateLeaderPower, activateFieldEffect, endTurn, nextPhase } = require('../../server/dist/rooms/match/matchEngine.js');
 const { getCardDefs } = require('../../server/dist/game/cardCatalog.js');
 const helper = await readFile(new URL('../src/ui/fieldChoices.js', import.meta.url), 'utf8');
 const { canChooseOnField } = await import(`data:text/javascript;base64,${Buffer.from(helper).toString('base64')}`);
@@ -109,22 +109,36 @@ for (const slot of ['p1', 'p2']) {
   }
   const state = fixture(slot);
   const requests = [];
+  const ask = choices(state, 'Catedral Ensolarada', 'a', requests);
   endTurn(state, () => {}, { p1: new Set(), p2: new Set() }, { p1: new Set(), p2: new Set() },
-    { p1: new Set(), p2: new Set() },
-    choices(state, 'Catedral Ensolarada', 'a', requests));
+    { p1: new Set(), p2: new Set() }, ask);
+  assert.equal(state.game.phase, 'INITIAL');
+  nextPhase(state, () => {}, ask);
+  assert.equal(state.game.phase, 'PREP');
   assert.ok(requests.some(request => request.direct && request.payload.title.includes('Catedral')));
   scenarios++;
 
   const agiota = fixture(slot);
-  agiota.game[slot].field[0] = 'Aranhas Negras, Agiota';
-  agiota.game[slot].fieldHp[0] = 5;
+  const source = 'Aranhas Negras, Agiota';
+  agiota.game[slot].field[0] = source;
+  agiota.game[slot].fieldHp[0] = 4;
   agiota.game[slot].hand.unshift('Fruto Abençoado');
   const payments = [];
-  playCard(agiota, slot, 'Fruto Abençoado', undefined, 'spell', () => {},
-    { p1: new Set(), p2: new Set() }, { p1: new Set(), p2: new Set() },
-    choices(agiota, 'Aranhas Negras, Agiota', 'a', payments));
-  assert.ok(payments.some(request => request.direct && request.payload.options.some(option => option.id === 'agiota-no')));
-  assert.ok(payments.some(request => request.payload.choiceKind === 'activation'));
+  const summoned = { p1: new Set(), p2: new Set() };
+  const triggered = { p1: new Set(), p2: new Set() };
+  const fragments = agiota.game[slot].fragments;
+  activateFieldEffect(agiota, slot, 0, source, () => {}, summoned, triggered,
+    choices(agiota, source, 'a', payments, 'play:Fruto Abençoado'));
+  assert.equal(payments[0].payload.choiceKind, 'activation');
+  assert.equal(payments[0].payload.sourceCardId, source);
+  assert.equal(payments[0].direct, false, 'Activation confirmation stays in the centered modal');
+  const handChoice = payments.find(request => request.payload.options.some(option => option.id === 'play:Fruto Abençoado'));
+  assert.ok(handChoice);
+  assert.equal(handChoice.direct, false, 'Choose the free card from the hand, not the field');
+  assert.ok(payments.some(request => request.direct), 'The selected spell still chooses its target directly on the field');
+  assert.equal(agiota.game[slot].fragments, fragments, 'Agiota replaces the fragment payment');
+  assert.ok(agiota.game[slot].banished.includes('Fruto Abençoado'));
+  assert.ok(triggered[slot].has('agiota:0'));
   scenarios++;
 
   const executor = fixture(slot);

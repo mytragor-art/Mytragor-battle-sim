@@ -2,15 +2,15 @@
 	"use strict";
 
 	const CHOSEN_IMAGES = {
-		katsu: "../chosens/layout-katsuvingador.ai.png",
-		valbrak: "../chosens/layout-valbrak.ai.png",
-		leafae: "../chosens/layout-leafaefloresta.ai.png",
-		ademais: "../chosens/layout-ademais.ai.png"
+		katsu: "../chosens/layout-escolhido_katsuvingador.png",
+		valbrak: "../chosens/layout-escolhido_valbrak.png",
+		leafae: "../chosens/layout-escolhido_leafaefloresta.png",
+		ademais: "../chosens/layout-escolhido_Ademais.png"
 	};
 
 	const CARD_BACK_IMAGE = "layout-background.ai.png";
 	const DECK_EDIT_DRAFT_KEY = "mytragor_deck_edit_draft";
-	const ASSET_CACHE_VERSION = "2026-12-04-ranza-1";
+	const ASSET_CACHE_VERSION = "2026-12-20-leaders-envs-equip-2";
 
 	function accountReady() {
 		if (global.MytragorAccount) return global.MytragorAccount.ready;
@@ -133,8 +133,8 @@
 	}
 
 	function resolveLeaderImage(deck) {
-		if (deck.leaderImg) return deck.leaderImg;
-		const leaderKey = normalizeLeaderKey(deck.leaderKey || deck.leader || deck.leaderName || "");
+		if (deck.leaderImg && !/(^|\/)layout-(valbrak|katsuvingador|leafaefloresta|ademais)\.ai\.png(?:[?#].*)?$/i.test(deck.leaderImg)) return deck.leaderImg;
+		const leaderKey = normalizeLeaderKey(`${deck.leaderKey || deck.leader || deck.leaderName || ""} ${deck.leaderImg || ""}`);
 		if (leaderKey.includes("ademais")) return CHOSEN_IMAGES.ademais;
 		if (leaderKey.includes("katsu")) return CHOSEN_IMAGES.katsu;
 		if (leaderKey.includes("valbrak")) return CHOSEN_IMAGES.valbrak;

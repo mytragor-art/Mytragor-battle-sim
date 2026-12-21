@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { MatchState } = require('../../server/dist/rooms/schema/MatchState.js');
-const { playCard, attack, endTurn, activateLeaderPower, activateFieldEffect, getReadyFieldActivations } = require('../../server/dist/rooms/match/matchEngine.js');
+const { playCard, attack, endTurn, nextPhase, activateLeaderPower, activateFieldEffect, getReadyFieldActivations } = require('../../server/dist/rooms/match/matchEngine.js');
 const { findCardDef, getCardDefs } = require('../../server/dist/game/cardCatalog.js');
 
 function fixture(cardId, slot = 'p1') {
@@ -78,6 +78,165 @@ for (const slot of ['p1', 'p2']) {
 }
 
 console.log('Spell transactions: both slots, pending targets, cancellation, nested cancellation and exactly-once resolution passed.');
+
+for (const slot of ['p1', 'p2']) {
+  const insufficient = fixture('Orbe de Absorção', slot);
+  insufficient.state.game[slot].fragments = 3;
+  insufficient.run();
+  assert.equal(insufficient.choices.length, 0, 'Three fragments cannot activate Orbe');
+  assert.deepEqual(Array.from(insufficient.state.game[slot].hand), [insufficient.cardId]);
+  assert.equal(insufficient.state.game[slot].fragments, 3);
+  assert.ok(insufficient.events.some(event => event.name === 'error' && event.text === 'Fragmentos insuficientes.'));
+
+  const paid = fixture('Orbe de Absorção', slot);
+  paid.state.game[slot].fragments = 4;
+  paid.run();
+  const carrier = paid.choices.shift();
+  assert.ok(carrier.payload.options.some(option => option.id === 'equip-leader'));
+  carrier.resolve('equip-leader');
+  assert.equal(paid.state.game[slot].fragments, 0, 'Orbe consumes exactly four fragments');
+  assert.equal(paid.state.game[slot].hand.length, 0);
+  assert.ok(paid.state.game[slot].support.includes(paid.cardId));
+  assert.equal(paid.events.filter(event => event.name === 'card_played').length, 1);
+}
+console.log('Orbe: rejects three fragments and equips with exactly four for both players.');
+
+for (const slot of ['p1', 'p2']) {
+  const test = fixture('Catedral Ensolarada', slot);
+  const own = test.state.game[slot];
+  const foe = test.state.game[test.enemy];
+  own.leaderId = foe.leaderId = 'Leafae, Guardião da Floresta';
+  own.field[0] = foe.field[0] = 'Cão de Caça Feroz';
+  own.fieldHp[0] = foe.fieldHp[0] = 4;
+  test.run();
+  assert.equal(own.env, test.cardId);
+  assert.equal(test.choices.length, 1, 'Catedral offers its bonus in the turn it enters play');
+  const bless = () => {
+    const choice = test.choices.shift();
+    assert.equal(test.state.game.phase, 'PREP', 'The choice belongs to Preparation, not Initial');
+    assert.ok(choice.payload.options.every(option => option.side === choice.owner && option.lane === 'field'));
+    choice.resolve('catedral-0');
+    assert.equal(test.state.game[choice.owner].fieldHp[0], 6);
+    assert.equal(test.state.game[choice.owner].fieldBlessing[0], 2);
+    assert.equal(test.state.game[choice.owner].leaderVitalMarks, 0, 'Temporary life is not healing');
+  };
+  bless();
+  const attacked = { p1: new Set(), p2: new Set() };
+  endTurn(test.state, test.broadcast, attacked, test.summoned, test.triggered, test.ask);
+  assert.equal(test.state.game.phase, 'INITIAL');
+  assert.equal(test.choices.length, 0, 'Catedral no longer triggers in Initial');
+  assert.equal(own.fieldHp[0], 6, 'The bonus survives the opponent turn');
+  nextPhase(test.state, test.broadcast, test.ask);
+  bless();
+  assert.equal(own.fieldHp[0], 6);
+  endTurn(test.state, test.broadcast, attacked, test.summoned, test.triggered, test.ask);
+  assert.equal(test.choices.length, 0);
+  assert.equal(own.fieldHp[0], 4, 'The bonus expires at the next owner turn start');
+  assert.equal(own.fieldBlessing[0], 0);
+  assert.equal(foe.fieldHp[0], 6);
+  nextPhase(test.state, test.broadcast, test.ask);
+  bless();
+  own.hand.push('Caminhos Perigosos');
+  own.fragments = 6;
+  playCard(test.state, slot, 'Caminhos Perigosos', undefined, undefined, test.broadcast, test.summoned, test.triggered, test.ask);
+  assert.equal(own.env, 'Caminhos Perigosos');
+  assert.equal(own.fieldHp[0], 4);
+  assert.equal(foe.fieldHp[0], 4, 'Removing Catedral clears both players temporary life');
+
+  const second = fixture('Catedral Ensolarada', slot);
+  const player = second.state.game[slot];
+  player.leaderId = 'Leafae, Guardião da Floresta';
+  second.state.game[second.enemy].env = 'Catedral Ensolarada';
+  player.field[0] = 'Cão de Caça Feroz';
+  player.fieldHp[0] = 6;
+  player.fieldBlessing[0] = 2;
+  player.field[1] = 'Cervo de Galhos Brancos';
+  player.fieldHp[1] = 3;
+  second.run();
+  second.choices.shift().resolve('catedral-1');
+  assert.equal(player.fieldHp[0], 4, 'A second Catedral does not leave untracked life on the previous target');
+  assert.equal(player.fieldBlessing[0], 0);
+  assert.equal(player.fieldHp[1], 5);
+  assert.equal(player.fieldBlessing[1], 2);
+  nextPhase(second.state, second.broadcast, second.ask);
+  assert.equal(second.state.game.phase, 'COMBAT');
+  assert.equal(second.choices.length, 0, 'Advancing beyond Preparation does not offer another bonus');
+
+  const ineligible = fixture('Catedral Ensolarada', slot);
+  ineligible.state.game[slot].field[0] = 'Cão de Caça Feroz';
+  ineligible.state.game[slot].fieldHp[0] = 4;
+  ineligible.run();
+  assert.equal(ineligible.choices.length, 0, 'A non-Religious leader is ineligible');
+  assert.equal(ineligible.state.game[slot].fieldHp[0], 4);
+  const empty = fixture('Catedral Ensolarada', slot);
+  empty.state.game[slot].leaderId = 'Leafae, Guardião da Floresta';
+  empty.run();
+  assert.equal(empty.choices.length, 0, 'An empty friendly field has no bonus target');
+  assert.equal(empty.state.game[slot].env, empty.cardId);
+
+  const legacy = fixture('/envs/layout-catedralensolarada.ai.png', slot);
+  legacy.state.game[slot].leaderId = 'Leafae, Guardião da Floresta';
+  legacy.state.game[slot].field[0] = 'Cão de Caça Feroz';
+  legacy.state.game[slot].fieldHp[0] = 4;
+  legacy.run();
+  legacy.choices.shift().resolve('catedral-0');
+  assert.equal(legacy.state.game[slot].fieldHp[0], 6, 'Old artwork identifiers still activate the real Catedral effect');
+}
+console.log('Catedral: same-turn Preparation, both sides, friendly targets, expiration, removal, non-stacking and no healing triggers passed.');
+
+for (const slot of ['p1', 'p2']) {
+  const test = fixture('Charlatão da Vila', slot);
+  const own = test.state.game[slot];
+  const deckSize = own.deck.length;
+  test.run();
+  const decline = test.choices.shift();
+  assert.equal(decline.payload.allowCancel, true);
+  assert.equal(own.deck.length, deckSize, 'Charlatão must ask before drawing');
+  decline.resolve(null);
+  assert.equal(own.deck.length, deckSize);
+  assert.equal(own.hand.length, 0);
+  assert.equal(own.grave.length, 0);
+  assert.equal(own.charlataoTriggerTurn, -1, 'Declining does not consume the activation');
+  assert.ok(own.field.includes(test.cardId), 'Declining the effect does not cancel the summon');
+
+  own.hand.push(test.cardId);
+  test.run();
+  const activate = test.choices.shift();
+  activate.resolve('draw-discard');
+  assert.equal(own.deck.length, deckSize - 1);
+  assert.equal(own.charlataoTriggerTurn, test.state.game.turn);
+  const discard = test.choices.shift();
+  assert.equal(discard.payload.allowCancel, false, 'Discard is mandatory after accepting the draw');
+  assert.deepEqual(Array.from(own.hand), ['Cão de Caça Feroz']);
+  discard.resolve(discard.payload.options[0].id);
+  assert.equal(own.hand.length, 0);
+  assert.deepEqual(Array.from(own.grave), ['Cão de Caça Feroz']);
+  activate.resolve('draw-discard');
+  assert.equal(own.deck.length, deckSize - 1, 'Do not draw twice for the same accepted choice');
+
+  own.hand.push(test.cardId);
+  test.run();
+  assert.equal(test.choices.length, 0, 'Other copies cannot activate again in the same turn');
+  const cloned = test.state.clone();
+  cloned.game[slot].fragments = 6;
+  cloned.game[slot].hand.push(test.cardId);
+  playCard(cloned, slot, test.cardId, undefined, undefined, test.broadcast, test.summoned, test.triggered,
+    () => assert.fail('Schema cloning must preserve the once-per-turn activation'));
+  assert.equal(cloned.game[slot].deck.length, deckSize - 1);
+  assert.equal(test.state.game[test.enemy].charlataoTriggerTurn, -1, 'Players track their activations independently');
+
+  test.state.game.turn += 1;
+  own.fragments = 6;
+  own.hand.push(test.cardId);
+  test.run();
+  const nextTurn = test.choices.shift();
+  assert.ok(nextTurn, 'The effect becomes optional again next turn');
+  nextTurn.resolve('draw-discard');
+  test.choices.shift().resolve('charlatao-0');
+  assert.equal(own.deck.length, deckSize - 2);
+  assert.equal(own.charlataoTriggerTurn, test.state.game.turn);
+}
+console.log('Charlatão: optional activation, mandatory discard, declined reuse, copies, cloning and turn reset passed for both players.');
 
 for (const slot of ['p1', 'p2']) {
   const test = fixture('Batedor Kobold', slot);

@@ -216,10 +216,6 @@ function leaderEffectTurnKey(player: any, effectId: string): string {
 	return `${leaderId}:${String(effectId || "").trim()}`;
 }
 
-function cardEffectTurnKey(cardId: string, effectId: string): string {
-	return `${String(cardId || "card").trim()}:${String(effectId || "").trim()}`;
-}
-
 function getLeaderAttackBonus(_player: any): number {
 	return 0;
 }
@@ -644,17 +640,6 @@ function triggerFieldEntryEffects(
 			broadcast("effect_log", { slot, cardId, effect: "aranhas_observadora", text: `${cardId}: o efeito de Aranhas Negras, Observadora já foi ativado neste turno.` });
 		} else {
 			owner.observadoraTriggerTurn = turnToken;
-		}
-	}
-	if (String(cardDef?.effect || "") === "charlatao_da_vila") {
-		const owner = asPlayer(state, slot) as any;
-		const turnToken = Number(state.game.turn || 0);
-		const triggerKey = cardEffectTurnKey(cardId, "charlatao_da_vila");
-		if (Number(owner[triggerKey] ?? -1) === turnToken) {
-			shouldTriggerAuto = false;
-			broadcast("effect_log", { slot, cardId, effect: "charlatao_da_vila", text: `${cardId}: o efeito já foi ativado neste turno.` });
-		} else {
-			owner[triggerKey] = turnToken;
 		}
 	}
 	if (shouldTriggerAuto) triggerAutoEffects(state, slot, cardId, cardDef, broadcast, askChoice, { lane: "field", pos }, summoned);
@@ -1129,7 +1114,7 @@ function offerCatedralBlessing(state: MatchState, slot: Slot, broadcast: (name: 
 			return;
 		}
 		player.leaderBlessing = 0;
-		for (let index = 0; index < player.fieldBlessing.length; index += 1) player.fieldBlessing[index] = 0;
+		clearCatedralBlessing(state, slot, broadcast, askChoice);
 		const currentHp = Number(player.fieldHp[pick.pos] || 0);
 		const bonusHp = 2;
 		player.fieldBlessing[pick.pos] = bonusHp;
@@ -1494,6 +1479,13 @@ function triggerAutoEffects(
 	const me = asPlayer(state, slot);
 	const foe = asPlayer(state, enemySlot(slot));
 
+	if (effect === "religioso_protecao") {
+		if (context?.lane === "env" && state.game.phase === "PREP") {
+			offerCatedralBlessing(state, slot, broadcast, askChoice);
+		}
+		return;
+	}
+
 	if (effect === "olhar_topo") {
 		const topIndex = me.deck.length - 1;
 		if (topIndex < 0) return;
@@ -1711,26 +1703,46 @@ function triggerAutoEffects(
 	}
 
 	if (effect === "charlatao_da_vila") {
-		const drawn = drawCard(state, slot, 1, broadcast);
-		if (state.phase === "FINISHED") return;
-		const options: ChoiceOption[] = [];
-		for (let i = 0; i < me.hand.length; i += 1) {
-			const cid = String(me.hand[i] || "");
-			if (!cid) continue;
-			options.push({ id: `charlatao-${i}`, label: cid, side: slot, lane: "hand", pos: i, cardId: cid });
-		}
-		if (!options.length) {
-			broadcast("effect_log", { slot, cardId, effect, text: drawn > 0 ? `${cardId}: comprou 1 carta, mas não havia carta na mão para descartar.` : `${cardId}: não foi possível comprar e não havia carta na mão para descartar.` });
+		if (me.charlataoTriggerTurn === state.game.turn) {
+			broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: o efeito já foi ativado neste turno.` });
 			return;
 		}
-		askChoice(slot, { title: `${cardId}: escolha 1 carta da sua mão para descartar`, options, allowCancel: false }, (optionId) => {
-			const pick = options.find((o) => o.id === optionId);
-			if (!pick || typeof pick.pos !== "number") return;
-			const removed = String(me.hand[pick.pos] || "");
-			if (!removed) return;
-			me.hand.splice(pick.pos, 1);
-			me.grave.push(removed);
-			broadcast("effect_log", { slot, cardId, effect, text: drawn > 0 ? `${cardId}: comprou 1 carta e descartou ${removed}.` : `${cardId}: descartou ${removed}.` });
+		askChoice(slot, {
+			title: `${cardId}: comprar 1 carta e descartar 1 carta?`,
+			sourceCardId: cardId,
+			options: [{ id: "draw-discard", label: "Sim, comprar e descartar" }],
+			allowCancel: true
+		}, (optionId) => {
+			if (optionId !== "draw-discard") {
+				broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: optou por não comprar e descartar.` });
+				return;
+			}
+			if (me.charlataoTriggerTurn === state.game.turn) {
+				broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: o efeito já foi ativado neste turno.` });
+				return;
+			}
+			me.charlataoTriggerTurn = state.game.turn;
+			const drawn = drawCard(state, slot, 1, broadcast);
+			if (state.phase === "FINISHED") return;
+			const options: ChoiceOption[] = [];
+			for (let i = 0; i < me.hand.length; i += 1) {
+				const cid = String(me.hand[i] || "");
+				if (!cid) continue;
+				options.push({ id: `charlatao-${i}`, label: cid, side: slot, lane: "hand", pos: i, cardId: cid });
+			}
+			if (!options.length) {
+				broadcast("effect_log", { slot, cardId, effect, text: drawn > 0 ? `${cardId}: comprou 1 carta, mas não havia carta na mão para descartar.` : `${cardId}: não foi possível comprar e não havia carta na mão para descartar.` });
+				return;
+			}
+			askChoice(slot, { title: `${cardId}: escolha 1 carta da sua mão para descartar`, options, allowCancel: false }, (discardId) => {
+				const pick = options.find((o) => o.id === discardId);
+				if (!pick || typeof pick.pos !== "number") return;
+				const removed = String(me.hand[pick.pos] || "");
+				if (!removed) return;
+				me.hand.splice(pick.pos, 1);
+				me.grave.push(removed);
+				broadcast("effect_log", { slot, cardId, effect, text: drawn > 0 ? `${cardId}: comprou 1 carta e descartou ${removed}.` : `${cardId}: descartou ${removed}.` });
+			});
 		});
 		return;
 	}
@@ -2603,9 +2615,7 @@ function startTurn(
 		p2Deck: game.p2.deck.length,
 		seq: game.seq
 	});
-	offerCatedralBlessing(state, slot, broadcast, askChoice, () => {
-		offerTransformar(state, slot, broadcast, summonedThisTurn, triggeredLeaderThisTurn, askChoice, () => {});
-	});
+	offerTransformar(state, slot, broadcast, summonedThisTurn, triggeredLeaderThisTurn, askChoice, () => {});
 }
 
 export function resolveOpeningMulligans(
@@ -2755,9 +2765,13 @@ export function getSlotBySession(state: MatchState, sessionId: string): Slot | n
 	return p.slot === "p1" || p.slot === "p2" ? (p.slot as Slot) : null;
 }
 
-export function nextPhase(state: MatchState, broadcast: (name: string, payload: any) => void) {
+export function nextPhase(state: MatchState, broadcast: (name: string, payload: any) => void, askChoice?: AskChoiceFn) {
 	if (state.game.phase === "MULLIGAN") return;
-	if (state.game.phase === "INITIAL") return setPhase(state, "PREP", broadcast);
+	if (state.game.phase === "INITIAL") {
+		setPhase(state, "PREP", broadcast);
+		offerCatedralBlessing(state, state.game.turnSlot === "p2" ? "p2" : "p1", broadcast, askChoice);
+		return;
+	}
 	if (state.game.phase === "PREP") return setPhase(state, "COMBAT", broadcast);
 	if (state.game.phase === "COMBAT") return setPhase(state, "END", broadcast);
 }

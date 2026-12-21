@@ -48,7 +48,7 @@ const previousHandCards = {
 const cardDefs = window.CARD_DEFS ?? [];
 const cardLookup = new Map();
 const CARD_BACK_ASSET = "ui/layout-background.ai.png";
-const ASSET_CACHE_VERSION = "2026-12-04-ranza-1";
+const ASSET_CACHE_VERSION = "2026-12-20-leaders-envs-equip-2";
 const MULLIGAN_TIMEOUT_MS = 40000;
 const MATCH_RECONNECT_MAX_ATTEMPTS = 15;
 const MOBILE_PREVIEW_FAB_POSITION_KEY = "mytragor_mobile_preview_fab_position";
@@ -1011,9 +1011,9 @@ function getBaseAllyInspectorStats(card) {
     const baseAttack = Number(card?.atkBonus || card?.damage || 0);
     const baseResistance = Number(card?.ac || 0);
     return [
-        { label: "Vida", value: String(baseHp) },
         { label: "Ataque", value: String(baseAttack) },
-        { label: "Resistência", value: String(baseResistance) }
+        { label: "Resistência", value: String(baseResistance) },
+        { label: "Vida", value: String(baseHp) }
     ];
 }
 function formatStatWithDelta(total, base) {
@@ -1031,9 +1031,9 @@ function getFallbackFieldInspectorStats(view, card) {
     const marcialBonus = getMarcialBattleBonus(view.cardId, view.side, view.index || 0);
     const attackValue = baseAttack + marcialBonus;
     const out = [
-        { label: "Vida", value: `${currentHp}/${baseHp}` },
         { label: "Ataque", value: formatStatWithDelta(attackValue, baseAttack), tone: attackValue > baseAttack ? "good" : "neutral" },
-        { label: "Resistência", value: String(baseResistance) }
+        { label: "Resistência", value: String(baseResistance) },
+        { label: "Vida", value: `${currentHp}/${baseHp}` }
     ];
     if (marcialBonus > 0)
         out.push({ label: "Bônus Marcial", value: `+${marcialBonus}`, tone: "gold" });
@@ -1050,9 +1050,9 @@ function getYohanInspectorStats(view, card) {
     const resistance = getFieldResistanceValue(view.side, index, view.cardId);
     const marcialBonus = getMarcialBattleBonus(view.cardId, view.side, index);
     const out = [
-        { label: "Vida", value: `${currentHp}/${baseHp}` },
         { label: "Ataque", value: formatStatWithDelta(attack, baseAttack), tone: attack > baseAttack ? "good" : "neutral" },
-        { label: "Resistência", value: formatStatWithDelta(resistance, baseResistance), tone: resistance > baseResistance ? "good" : "neutral" }
+        { label: "Resistência", value: formatStatWithDelta(resistance, baseResistance), tone: resistance > baseResistance ? "good" : "neutral" },
+        { label: "Vida", value: `${currentHp}/${baseHp}` }
     ];
     if (marcialBonus > 0)
         out.push({ label: "Bônus Marcial", value: `+${marcialBonus}`, tone: "gold" });
@@ -1088,9 +1088,9 @@ function getInspectorStats(view) {
         const marcialBonus = getMarcialBattleBonus(view.cardId, view.side, view.index);
         const hpValue = maxHp === baseHp ? `${currentHp}/${maxHp}` : `${currentHp}/${maxHp} (${maxHp > baseHp ? "+" : ""}${maxHp - baseHp})`;
         const out = [
-            { label: "Vida", value: hpValue, tone: currentHp < maxHp ? (currentHp / Math.max(1, maxHp) <= 0.5 ? "bad" : "neutral") : (maxHp > baseHp ? "good" : "neutral") },
             { label: "Ataque", value: String(attack), tone: attack > baseAttack ? "good" : (attack < baseAttack ? "bad" : "neutral") },
-            { label: "Resistência", value: formatStatWithDelta(resistance, baseResistance), tone: resistance > baseResistance ? "good" : (resistance < baseResistance ? "bad" : "neutral") }
+            { label: "Resistência", value: formatStatWithDelta(resistance, baseResistance), tone: resistance > baseResistance ? "good" : (resistance < baseResistance ? "bad" : "neutral") },
+            { label: "Vida", value: hpValue, tone: currentHp < maxHp ? (currentHp / Math.max(1, maxHp) <= 0.5 ? "bad" : "neutral") : (maxHp > baseHp ? "good" : "neutral") }
         ];
         if (marcialBonus > 0)
             out.push({ label: "Bônus Marcial", value: `+${marcialBonus}`, tone: "gold" });
@@ -1098,9 +1098,9 @@ function getInspectorStats(view) {
     }
     if (view.lane === "support") {
         return [
-            Number(card?.hpBonus || 0) ? { label: "Vida", value: `+${Number(card?.hpBonus || 0)}`, tone: "good" } : null,
             Number(card?.atkBonus || 0) ? { label: "Ataque", value: `+${Number(card?.atkBonus || 0)}`, tone: "good" } : null,
             Number(card?.acBonus || 0) ? { label: "Resistência", value: `+${Number(card?.acBonus || 0)}`, tone: "good" } : null,
+            Number(card?.hpBonus || 0) ? { label: "Vida", value: `+${Number(card?.hpBonus || 0)}`, tone: "good" } : null,
             Number(card?.dmgBonus || 0) ? { label: "Dano", value: `+${Number(card?.dmgBonus || 0)}`, tone: "gold" } : null
         ].filter(Boolean);
     }
@@ -2374,7 +2374,6 @@ function appendAllyStatsBar(cardEl, values) {
     hpValue.textContent = String(values.hp);
     hpTag.appendChild(hpIcon);
     hpTag.appendChild(hpValue);
-    bar.appendChild(hpTag);
     const attackTag = document.createElement("div");
     attackTag.className = "allyStatTag allyStatTag--attack";
     const attackIcon = document.createElement("span");
@@ -2397,6 +2396,7 @@ function appendAllyStatsBar(cardEl, values) {
     resistanceTag.appendChild(resistanceIcon);
     resistanceTag.appendChild(resistanceValue);
     bar.appendChild(resistanceTag);
+    bar.appendChild(hpTag);
     cardEl.appendChild(bar);
 }
 function appendChosenStatsBar(cardEl, values) {

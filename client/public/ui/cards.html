@@ -98,67 +98,67 @@
   <script>
     // Files in the collection (hard-coded from assets/allies)
     const ALLIES = [
-      "layout-aerynnieloy.ai.png",
-      "layout-agiota.ai.png",
-      "layout-aprendizmagia.ai.png",
-      "layout-aranhasexecutor.ai.png",
-      "layout-aranhasinformante.ai.png",
-      "layout-aranhasmascote.ai.png",
-      "layout-aranhasnovato.ai.png",
-      "layout-aranhasobservadora.ai.png",
-      "layout-Arnoldescudeiro.ai.png",
-      "layout-bartolomeuinspirador.ai.png",
-      "layout-batedorkobold.ai.png",
-      "layout-caocacaferoz.ai.png",
-      "layout-cervogalhosbrancos.ai.png",
-      "layout-charlataovila.ai.png",
-      "layout-estudantearcano.ai.png",
-      "layout-gamboacacadora.ai.png",
-      "layout-gladiadoraposentado.ai.png",
-      "layout-gladiadorimpenetravel.ai.png",
-      "layout-gladiadorimplacavel.ai.png",
-      "layout-gladiadorousado.ai.png",
-      "layout-gladiadorveloz.ai.png",
-      "layout-goblinsabotador.ai.png",
-      "layout-hienacarniceira.ai.png",
-      "layout-informantebeco.ai.png",
-      "layout-jabutibarreira.ai.png",
-      "layout-leaoreisagrado.ai.png",
-      "layout-milicianovila.ai.png",
-      "layout-oprotetor.ai.png",
-      "layout-picapauagulheiro.ai.png",
-      "layout-porcoespinhofurioso.ai.png",
-      "layout-tamanduaguardiao.ai.png",
-      "layout-thornmartelomontanha.ai.png",
-      "layout-toupeiraescavadora.ai.png",
-      "layout-ursonegro.ai.png",
-      "layout-xamakobold.ai.png",
-      "layout-yohanronin.ai.png"
+      "layout-aerinnieloyl.png",
+      "layout-agiota.png",
+      "layout-aprendizmagia.png",
+      "layout-Executor.png",
+      "layout-informante.png",
+      "layout-mascota.png",
+      "layout-novato.png",
+      "observadora, aranhas.png",
+      "layout-Arnoldescudeiro.png",
+      "layout-bartolomeu.png",
+      "layout-batedorkobold.png",
+      "layout-caoferoz.png",
+      "layout-cervobranco.png",
+      "layout-charlataovila.png",
+      "layout-estudantearcano.png",
+      "layout-Gamboa.png",
+      "layout-gladiadoraposentado.png",
+      "layout-gladiadorimpenetravel.png",
+      "layout-gladiadorimplacavel.png",
+      "layout-gladiadorousado.png",
+      "layout-gladiadorveloz.png",
+      "layout-goblinsabotador.png",
+      "layout-Hienacarniceira.png",
+      "layout-informantebeco.png",
+      "layout-Jabutibarreira.png",
+      "layout-leãoreibarreira.png",
+      "layout-milicianovila.png",
+      "layout-protetor.png",
+      "layout-picapau.png",
+      "layout-porcoespinho.png",
+      "layout-tamandua.png",
+      "layout-thornmontanha.png",
+      "layout-Toupeiraescavadora.png",
+      "layout-ursonegro.png",
+      "layout-xamakobold.png",
+      "layout-Yohanronin.png"
     ];
 
     // Additional starter collections
     const CHOSENS = [
-      "layout-ademais.ai.png",
-      "layout-katsuvingador.ai.png",
-      "layout-leafaefloresta.ai.png",
-      "layout-valbrak.ai.png"
+      "layout-escolhido_Ademais.png",
+      "layout-escolhido_katsuvingador.png",
+      "layout-escolhido_leafaefloresta.png",
+      "layout-escolhido_valbrak.png"
     ];
 
     const ENVS = [
-      "layout-tempestadearcana.ai.png",
-      "layout-catedralensolarada.ai.png",
-      "layout-camposensanguentados.ai.png",
-      "layout-caminhosperigosos.ai.png"
+      "layout-ambiente-tempestade.png",
+      "layout-ambiente-catedral.png",
+      "layout-ambiente-campos.png",
+      "layout-ambiente-caminhos.png"
     ];
 
     // Equip, fragments, spells and tricks
     const EQUIP = [
-      "layout-redomasanta.ai.png",
-      "layout-orbeabsorcao.ai.png",
-      "layout-mantocouro.ai.png",
-      "layout-livroinstavel.ai.png",
-      "layout-laminaserrilhada.ai.png",
-      "layout-aranhasqueliceras.ai.png"
+      "layout-redomasanta.png",
+      "layout-orbeabsorcao.png",
+      "layout-mantocouro.png",
+      "layout-livroarcanoinstavel.png",
+      "layout-laminaserrilhada.png",
+      "layout-Queliceras.png"
     ];
 
     
@@ -210,13 +210,15 @@
       const versionedFiles = new Map([
         ['../spell/layout-bomfruto.ai.png', '20260426-1'],
         ['../spell/layout-frutoabencoado.ai.png', '20260426-1'],
-        ['../equip/layout-livroinstavel.ai.png', '2026-06-12-1'],
-        ['../equip/layout-orbeabsorcao.ai.png', '2026-06-12-1'],
-        ['../allies/layout-aranhasexecutor.ai.png', '2026-06-13-1'],
-        ['../allies/layout-goblinsabotador.ai.png', '2026-05-11-1'],
-        ['../allies/layout-hienacarniceira.ai.png', '2026-05-11-1'],
-        ['../allies/layout-informantebeco.ai.png', '2026-06-12-1'],
-        ['../allies/layout-toupeiraescavadora.ai.png', '2026-06-12-1']
+        ...CHOSENS.map(file => [`../chosens/${file}`, '2026-12-20-leaders-envs-equip-2']),
+        ...ENVS.map(file => [`../envs/${file}`, '2026-12-20-leaders-envs-equip-2']),
+        ...EQUIP.map(file => [`../equip/${file}`, '2026-12-20-leaders-envs-equip-2']),
+        ['../allies/layout-aerinnieloyl.png', '2026-12-20-aerin-2'],
+        ['../allies/layout-Executor.png', '2026-12-20-layout-1'],
+        ['../allies/layout-goblinsabotador.png', '2026-12-20-layout-1'],
+        ['../allies/layout-Hienacarniceira.png', '2026-12-20-layout-1'],
+        ['../allies/layout-informantebeco.png', '2026-12-20-layout-1'],
+        ['../allies/layout-Toupeiraescavadora.png', '2026-12-20-layout-1']
       ]);
       const key = `${dir}${file}`;
       const version = versionedFiles.get(key);
