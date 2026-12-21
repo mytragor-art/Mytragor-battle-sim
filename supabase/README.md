@@ -541,6 +541,19 @@ exatamente estes retornos permitidos:
 - `http://localhost:5173/account.html`
 - `https://mytragor-battle-sim.vercel.app/account.html`
 
+**Modelos de e-mail em português (20/12/2026):** assuntos e corpos dos seis
+modelos de autenticação foram traduzidos e salvos no projeto de São Paulo:
+confirmação de cadastro, convite, link de acesso, troca de e-mail, recuperação
+de senha e reautenticação. A persistência de cada modelo foi confirmada após
+recarregar o painel. Foram preservadas as variáveis `{{ .ConfirmationURL }}`,
+`{{ .NewEmail }}` e `{{ .Token }}` nos respectivos modelos.
+As alterações afetam novos envios, sem exigir deploy do simulador. SMTP,
+URLs de retorno e regras de autenticação não foram alterados. As sete
+notificações de segurança continuam desativadas e seus modelos não foram
+alterados. Não houve envio de e-mail real nesta validação.
+Para futuras traduções, usar **Authentication > Emails > Templates**; o idioma
+do painel não traduz automaticamente os e-mails enviados aos jogadores.
+
 Cadastro por e-mail e confirmação estão habilitados e não foram desativados.
 O SMTP próprio foi salvo e sua configuração foi verificada após recarregar
 o painel. O responsável confirmou o recebimento do e-mail real de cadastro do

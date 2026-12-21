@@ -150,6 +150,20 @@ nao atualiza as regras carregadas nesse processo. Depois de encerrar as partidas
 locais, reinicie esse backend e teste uma nova partida pelo endereco local.
 Isso nao atualiza o servidor publicado.
 
+## Valbrak e cura
+
+Valbrak compra uma carta na primeira convocação de um Cidadão em cada turno,
+inclusive no turno do oponente por convocação especial. Convocações normais,
+especiais e fichas compartilham o limite; sem espaço para convocar, não há compra.
+
+Curas podem ser ativadas em personagens com vida cheia, mas só contam como cura
+quando recuperam vida de fato. Leafae e Porco-espinho Furioso não recebem marcadores
+por cura zero. O limite de vida considera equipamentos, bônus e marcadores atuais;
+curar o Escolhido não ativa o efeito de Leafae, que exige um aliado curado.
+
+Validação: `npm.cmd --prefix server run build`, seguida de
+`node client/scripts/activation-engine-smoke.mjs`.
+
 ## Combate: Interpor e Desafio
 
 Desafio continua restringindo a escolha do alvo inicial do ataque. Depois de declarado um ataque válido,

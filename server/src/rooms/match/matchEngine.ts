@@ -563,6 +563,16 @@ function placeAllyOnField(
 	(owner as any).fieldVitalMarks[pos] = 0;
 	applyAuraHpBonusFromSource(state, ownerSlot, cardId, pos);
 	if (broadcast && askChoice) triggerFieldEntryEffects(state, ownerSlot, cardId, pos, broadcast, askChoice, summoned);
+	if (broadcast && state.phase !== "FINISHED") triggerValbrakOnCitizenSummon(state, ownerSlot, cardId, broadcast);
+}
+
+function triggerValbrakOnCitizenSummon(state: MatchState, slot: Slot, cardId: string, broadcast: (name: string, payload: any) => void): void {
+	const owner = asPlayer(state, slot);
+	if (!cardHasClasse(cardId, "Cidadão") || !leaderHasEffect(owner, "valbrak") || owner.valbrakDrawTurn === state.game.turn) return;
+	owner.valbrakDrawTurn = state.game.turn;
+	drawCard(state, slot, 1, broadcast);
+	if (state.phase === "FINISHED") return;
+	broadcast("effect_log", { slot, cardId: owner.leaderId, effect: "valbrak", text: `${owner.leaderId}: comprou 1 carta ao convocar ${cardId}.` });
 }
 
 function awardAdemaisSpiderMarkOnSummon(
@@ -712,6 +722,26 @@ function triggerVitalMarksOnCharacterHeal(state: MatchState, slot: Slot, broadca
 			text: `${cid}: ganhou 1 marcador de Elo Vital ao curar um personagem com ${sourceCardId}.`
 		});
 	}
+}
+
+function healCharacter(state: MatchState, slot: Slot, targetPos: number | null, targetCardId: string, amount: number, sourceCardId: string, broadcast: (name: string, payload: any) => void): number {
+	const player = asPlayer(state, slot);
+	const liveCardId = targetPos === null ? player.leaderId : player.field[targetPos];
+	const currentHp = targetPos === null ? player.hp : player.fieldHp[targetPos];
+	if (!liveCardId || liveCardId !== targetCardId || typeof currentHp !== "number" || !(currentHp > 0)) {
+		broadcast("effect_log", { slot, cardId: sourceCardId, effect: "heal", text: `${sourceCardId}: ${targetCardId} não está mais disponível para receber cura.` });
+		return 0;
+	}
+	const maxHp = targetPos === null ? getLeaderMaxHp(player) : getFieldMaxHp(state, slot, targetPos);
+	const healed = Math.min(amount, Math.max(0, maxHp - currentHp));
+	if (healed <= 0) {
+		broadcast("effect_log", { slot, cardId: sourceCardId, effect: "heal", text: `${sourceCardId}: ${targetCardId} já estava com a vida cheia; nenhuma cura foi realizada.` });
+		return 0;
+	}
+	if (targetPos === null) player.hp = currentHp + healed;
+	else player.fieldHp[targetPos] = currentHp + healed;
+	triggerVitalMarksOnCharacterHeal(state, slot, broadcast, sourceCardId, targetPos !== null);
+	return healed;
 }
 
 function canReviveWithAlerta(cardId: string): boolean {
@@ -1215,16 +1245,6 @@ function offerTransformar(
 			player.hand.splice(target.pos, 1);
 			moveFieldCardToGraveWithoutDestroyedTriggers(state, slot, source.pos, broadcast);
 			placeAllyOnField(state, slot, player, target.cardId, source.pos, broadcast, askChoice, summoned);
-			const targetDef = findCardDef(target.cardId);
-			if (normalizeKind(targetDef?.classe) === "cidadao") {
-				const leaderId = String(player.leaderId || "");
-				const valbrakTurnKey = leaderEffectTurnKey(player, "valbrak");
-				if (leaderId && !triggeredLeaderThisTurn[slot].has(valbrakTurnKey) && cardHasEffectId(findCardDef(leaderId), "valbrak")) {
-					drawCard(state, slot, 1, broadcast);
-					triggeredLeaderThisTurn[slot].add(valbrakTurnKey);
-					broadcast("effect_log", { slot, cardId: leaderId, effect: "valbrak", text: `${leaderId}: comprou 1 carta ao convocar ${target.cardId}.` });
-				}
-			}
 			awardAdemaisSpiderMarkOnSummon(state, slot, target.cardId, broadcast);
 			state.game.seq += 1;
 			broadcast("card_played", {
@@ -2173,11 +2193,8 @@ function triggerAutoEffects(
 			if (!optionId) return;
 			const pick = options.find((o) => o.id === optionId);
 			if (!pick || typeof pick.pos !== "number" || !pick.cardId) return;
-			const current = getTargetHP(state, slot, pick.pos);
-			const maxHp = getCardDynamicMaxHp(state, slot, pick.cardId);
-			(me as any).fieldHp[pick.pos] = Math.min(maxHp, current + heal);
-			triggerVitalMarksOnCharacterHeal(state, slot, broadcast, cardId);
-			broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: curou ${heal} de vida de ${pick.cardId}.` });
+			const healed = healCharacter(state, slot, pick.pos, pick.cardId, heal, cardId, broadcast);
+			if (healed > 0) broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: curou ${healed} de vida de ${pick.cardId}.` });
 		});
 		return;
 	}
@@ -2208,9 +2225,8 @@ function triggerAutoEffects(
 					}
 				}
 			}
-			me.hp = Math.min(getCardDynamicMaxHp(state, slot, String(me.leaderId || "")), Number(me.hp || 0) + healLeader);
-			triggerVitalMarksOnCharacterHeal(state, slot, broadcast, cardId, false);
-			broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: causou ${damageToAnimal} em ${pick.cardId} e curou ${healLeader} do líder.` });
+			const healed = healCharacter(state, slot, null, me.leaderId, healLeader, cardId, broadcast);
+			broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: causou ${damageToAnimal} em ${pick.cardId} e curou ${healed} do líder.` });
 		});
 		return;
 	}
@@ -2376,16 +2392,8 @@ function triggerAutoEffects(
 			if (!optionId) return;
 			const pick = options.find((o) => o.id === optionId);
 			if (!pick || typeof pick.pos !== "number" || !pick.cardId) return;
-			const currentHp = Number((me as any).fieldHp[pick.pos] || 0);
-			const maxHp = getFieldMaxHp(state, slot, pick.pos);
-			if (currentHp >= maxHp) {
-				broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: ${pick.cardId} já estava com a vida cheia.` });
-				return;
-			}
-			const healAmount = Math.min(3, Math.max(0, maxHp - currentHp));
+			const healAmount = healCharacter(state, slot, pick.pos, pick.cardId, 3, cardId, broadcast);
 			if (healAmount <= 0) return;
-			(me as any).fieldHp[pick.pos] = currentHp + healAmount;
-			triggerVitalMarksOnCharacterHeal(state, slot, broadcast, cardId);
 			broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: curou ${healAmount} de vida de ${pick.cardId}.` });
 		});
 		return;
@@ -2655,6 +2663,8 @@ export function resolveOpeningMulligans(
 	(game.p2 as any).leaderVitalMarks = 0;
 	(game.p1 as any).leaderSpiderMarks = 0;
 	(game.p2 as any).leaderSpiderMarks = 0;
+	game.p1.valbrakDrawTurn = -1;
+	game.p2.valbrakDrawTurn = -1;
 	game.p1.env = "";
 	game.p2.env = "";
 	game.p1.deck.clear(); game.p2.deck.clear();
@@ -3040,18 +3050,6 @@ export function playCard(state: MatchState, slot: Slot, cardId: string, targetPo
 		}
 		finishSpellToGrave();
 	};
-	const maybeTriggerValbrakFromCitizenSummon = (summonedCardId: string) => {
-		const owner = asPlayer(state, slot) as any;
-		const ownerLeaderId = String(owner.leaderId || "");
-		const valbrakTurnKey = leaderEffectTurnKey(owner, "valbrak");
-		if (!ownerLeaderId || triggeredLeaderThisTurn[slot].has(valbrakTurnKey)) return;
-		const leaderDef = findCardDef(ownerLeaderId);
-		if (!cardHasEffectId(leaderDef, "valbrak")) return;
-		drawCard(state, slot, 1, broadcast);
-		if (state.phase === "FINISHED") return;
-		triggeredLeaderThisTurn[slot].add(valbrakTurnKey);
-		broadcast("effect_log", { slot, cardId: ownerLeaderId, effect: "valbrak", text: `${ownerLeaderId}: Valbrak ativou e comprou 1 carta ao convocar ${summonedCardId}.` });
-	};
 	const maybeCounterSpellOrTrick = (onContinue: () => void, onCancelled: () => void) => {
 		maybeOfferCounterToActivation(state, slot, cardId, broadcast, askChoice, onContinue, onCancelled);
 	};
@@ -3082,17 +3080,13 @@ export function playCard(state: MatchState, slot: Slot, cardId: string, targetPo
 			const healValue = Math.max(1, Number(action?.value || 1));
 			askChoice(slot, { title: `${cardId}: escolha personagem para curar`, options, allowCancel: true }, (optionId) => {
 				if (optionId === "heal-leader") {
-					pg.hp = Math.min(getLeaderMaxHp(pg), Number(pg.hp || 0) + healValue);
-					triggerVitalMarksOnCharacterHeal(state, slot, broadcast, cardId, false);
+					healCharacter(state, slot, null, pg.leaderId, healValue, cardId, broadcast);
 					done();
 					return;
 				}
 				const pick = options.find((o) => o.id === optionId);
 				if (pick && typeof pick.pos === "number" && pick.cardId) {
-					const current = getTargetHP(state, slot, pick.pos);
-					const maxHp = getFieldMaxHp(state, slot, pick.pos);
-					(pg as any).fieldHp[pick.pos] = Math.min(maxHp, current + healValue);
-					triggerVitalMarksOnCharacterHeal(state, slot, broadcast, cardId);
+					healCharacter(state, slot, pick.pos, pick.cardId, healValue, cardId, broadcast);
 				}
 				done();
 			});
@@ -3287,7 +3281,6 @@ export function playCard(state: MatchState, slot: Slot, cardId: string, targetPo
 		maybeCounterSpellOrTrick(
 			() => {
 				triggerAutoEffects(state, slot, cardId, cardDef, broadcast, askChoice, { lane: "support" }, summoned);
-				if (String(cardDef?.effect || "") === "ajuda_do_povo") maybeTriggerValbrakFromCitizenSummon("Cidadãos Unidos");
 				finishSpellResolved();
 			},
 			() => finishSpellToGrave()
@@ -3310,31 +3303,7 @@ export function playCard(state: MatchState, slot: Slot, cardId: string, targetPo
 		if (lane !== "field") triggerAutoEffects(state, slot, cardId, cardDef, broadcast, askChoice, { lane, pos: finalPos }, summoned);
 		if (state.phase === "FINISHED") return;
 
-		try {
-			const summonedDef = cardDef || findCardDef(cardId);
-			const summonedClasse = String(((summonedDef as any)?.classe || (summonedDef as any)?.class || ""));
-			const isCitizen = normalizeKind(summonedClasse) === "cidadao";
-			const isBlackSpiders = cardNameIncludes(cardId, "Aranhas Negras");
-			if (lane === "field" && isCitizen) {
-				const ownerLeaderId = asPlayer(state, slot).leaderId;
-				const owner = asPlayer(state, slot) as any;
-				const valbrakTurnKey = leaderEffectTurnKey(owner, "valbrak");
-				if (ownerLeaderId && !triggeredLeaderThisTurn[slot].has(valbrakTurnKey)) {
-					const leaderDef = findCardDef(ownerLeaderId);
-					if (cardHasEffectId(leaderDef, "valbrak")) {
-						drawCard(state, slot, 1, broadcast);
-						if (state.phase === "FINISHED") return;
-						triggeredLeaderThisTurn[slot].add(valbrakTurnKey);
-						broadcast("effect_log", { slot, cardId: ownerLeaderId, effect: "valbrak", text: `${ownerLeaderId}: Valbrak ativou e comprou 1 carta ao convocar ${cardId}.` });
-					}
-				}
-			}
-			if (lane === "field" && isBlackSpiders) {
-				awardAdemaisSpiderMarkOnSummon(state, slot, cardId, broadcast);
-			}
-		} catch (e) {
-			// swallow errors to avoid breaking core play flow
-		}
+		if (lane === "field") awardAdemaisSpiderMarkOnSummon(state, slot, cardId, broadcast);
 		game.seq += 1;
 		broadcast("card_played", { slot, lane, cardId, targetPos: finalPos, cost, fromHand: true, p1Fragments: game.p1.fragments, p2Fragments: game.p2.fragments, seq: game.seq });
 	};
@@ -3526,8 +3495,7 @@ export function activateLeaderPower(
 				return;
 			}
 			player.leaderVitalMarks = Math.max(0, Number(player.leaderVitalMarks || 0) - 3);
-			player.fieldHp[pick.pos] = currentHp + healAmount;
-			triggerVitalMarksOnCharacterHeal(state, slot, broadcast, leaderId);
+			healCharacter(state, slot, pick.pos, pick.cardId, healAmount, leaderId, broadcast);
 			state.game.seq += 1;
 			broadcast("effect_log", {
 				slot,

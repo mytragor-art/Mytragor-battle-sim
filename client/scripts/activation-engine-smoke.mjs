@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { MatchState } = require('../../server/dist/rooms/schema/MatchState.js');
-const { playCard, activateFieldEffect, getReadyFieldActivations } = require('../../server/dist/rooms/match/matchEngine.js');
+const { playCard, attack, endTurn, activateLeaderPower, activateFieldEffect, getReadyFieldActivations } = require('../../server/dist/rooms/match/matchEngine.js');
 const { findCardDef, getCardDefs } = require('../../server/dist/game/cardCatalog.js');
 
 function fixture(cardId, slot = 'p1') {
@@ -78,6 +78,149 @@ for (const slot of ['p1', 'p2']) {
 }
 
 console.log('Spell transactions: both slots, pending targets, cancellation, nested cancellation and exactly-once resolution passed.');
+
+for (const slot of ['p1', 'p2']) {
+  const test = fixture('Batedor Kobold', slot);
+  test.state.game[slot].leaderId = 'Valbrak, O Mago Popular';
+  const draws = () => test.events.filter(event => event.effect === 'valbrak').length;
+  test.run();
+  test.state.game[slot].hand.push(test.cardId);
+  test.run();
+  assert.equal(draws(), 1, 'Two normal Citizen summons draw once');
+
+  const attacked = { p1: new Set(), p2: new Set() };
+  endTurn(test.state, test.broadcast, attacked, test.summoned, test.triggered, test.ask);
+  test.state.game.phase = 'COMBAT';
+  for (const pos of [0, 1]) {
+    const own = test.state.game[slot];
+    const foe = test.state.game[test.enemy];
+    own.field[pos + 2] = 'Bartolomeu, o Inspirador';
+    own.fieldHp[pos + 2] = 1;
+    own.fieldTapped[pos + 2] = true;
+    own.hand.push(test.cardId);
+    foe.field[pos] = 'Cão de Caça Feroz';
+    foe.fieldHp[pos] = 4;
+    foe.fieldAtkPerm[pos] = 10;
+    const before = own.deck.length;
+    attack(test.state, test.enemy, pos, { type: 'ally', targetPos: pos + 2 },
+      test.broadcast, attacked, test.summoned, test.triggered, test.ask);
+    const choice = test.choices.shift();
+    assert.ok(choice, 'Combat defeat offers Bartolomeu special summon');
+    assert.equal(choice.owner, slot);
+    choice.resolve(choice.payload.options.find(option => option.cardId === test.cardId).id);
+    assert.equal(own.field[pos + 2], test.cardId);
+    assert.equal(own.deck.length, before - (pos === 0 ? 1 : 0), 'Opponent turn has its own once-per-turn draw');
+    assert.equal(draws(), 2);
+  }
+  endTurn(test.state, test.broadcast, attacked, test.summoned, test.triggered, test.ask);
+  test.state.game.phase = 'PREP';
+  test.state.game[slot].hand.push(test.cardId);
+  test.run();
+  assert.equal(draws(), 3, 'Draw is available again on the next own turn');
+
+  for (const full of [false, true]) {
+    const tokens = fixture('Ajuda do Povo', slot);
+    tokens.state.game[slot].leaderId = 'Valbrak, O Mago Popular';
+    if (full) {
+      for (let pos = 0; pos < 5; pos++) {
+        tokens.state.game[slot].field[pos] = 'Batedor Kobold';
+        tokens.state.game[slot].fieldHp[pos] = 2;
+      }
+    }
+    tokens.run();
+    assert.equal(tokens.events.filter(event => event.effect === 'valbrak').length, full ? 0 : 1,
+      'Valbrak draws only for a token actually summoned, once for two tokens');
+    if (!full) {
+      tokens.state.game[slot].hand.push(tokens.cardId);
+      tokens.run();
+      assert.equal(tokens.state.game[slot].field.filter(Boolean).length, 4);
+      assert.equal(tokens.events.filter(event => event.effect === 'valbrak').length, 1,
+        'Spell draft cloning preserves the used draw for this turn');
+    }
+  }
+}
+console.log('Valbrak: normal and special Citizen summons in both turns, once per global turn, token summons and full-field no-op passed for both slots.');
+
+for (const slot of ['p1', 'p2']) {
+  for (const target of ['ally', 'leader']) {
+    for (const missingHp of [0, 1]) {
+      const test = fixture('Tônico Revigorante', slot);
+      const own = test.state.game[slot];
+      own.leaderId = 'Leafae, Guardião da Floresta';
+      own.field[0] = 'Porco-espinho Furioso';
+      own.fieldHp[0] = 4;
+      own.field[1] = 'Cão de Caça Feroz';
+      own.fieldHp[1] = 4 - (target === 'ally' ? missingHp : 0);
+      own.hp = 30 - (target === 'leader' ? missingHp : 0);
+      test.run();
+      test.choices.shift().resolve('choice-a');
+      test.choices.shift().resolve(target === 'ally' ? 'heal-1' : 'heal-leader');
+      const result = test.state.game[slot];
+      assert.equal(result.fieldHp[1], 4);
+      assert.equal(result.hp, 30);
+      assert.equal(result.leaderVitalMarks, target === 'ally' ? missingHp : 0,
+        'Leafae triggers only when an ally actually recovers HP');
+      assert.equal(result.fieldVitalMarks[0], missingHp, 'Porco-espinho triggers only on real healing');
+      assert.equal(result.fieldHp[0], 4 + missingHp, 'One healing event grants one HP bonus, not one per HP healed');
+      assert.ok(result.grave.includes(test.cardId), 'Healing may be activated on a full-HP character');
+      if (!missingHp) assert.ok(test.events.some(event => event.effect === 'heal' && /nenhuma cura/.test(event.text)));
+    }
+  }
+
+  for (const missingHp of [0, 1]) {
+    const test = fixture('Troca de Energia', slot);
+    const own = test.state.game[slot];
+    own.leaderId = 'Leafae, Guardião da Floresta';
+    own.hp = 30 - missingHp;
+    own.field[0] = 'Porco-espinho Furioso';
+    own.fieldHp[0] = 4;
+    own.field[1] = 'Cão de Caça Feroz';
+    own.fieldHp[1] = 4;
+    test.run();
+    test.choices.shift().resolve('amizade-1');
+    const result = test.state.game[slot];
+    assert.equal(result.fieldHp[1], 2, 'Damage is still paid even when the leader cannot heal');
+    assert.equal(result.hp, 30);
+    assert.equal(result.leaderVitalMarks, 0);
+    assert.equal(result.fieldVitalMarks[0], missingHp);
+    assert.ok(test.events.some(event => event.effect === 'amizade_floresta' && event.text.includes(`curou ${missingHp} do líder`)));
+  }
+
+  for (const scenario of ['full', 'damaged', 'removed', 'boosted']) {
+    const test = fixture('Cervo de Galhos Brancos', slot);
+    const own = test.state.game[slot];
+    own.leaderId = 'Leafae, Guardião da Floresta';
+    own.field[0] = 'Porco-espinho Furioso';
+    own.fieldVitalMarks[0] = scenario === 'boosted' ? 2 : 0;
+    own.fieldHp[0] = scenario === 'boosted' ? 5 : scenario === 'damaged' ? 3 : 4;
+    test.run();
+    const choice = test.choices.shift();
+    assert.ok(choice, 'Cervo healing remains selectable, including full HP');
+    if (scenario === 'removed') {
+      own.field[0] = '';
+      own.fieldHp[0] = 0;
+    }
+    choice.resolve('heal-animal-0');
+    const healed = scenario === 'damaged' || scenario === 'boosted';
+    assert.equal(own.leaderVitalMarks, healed ? 1 : 0);
+    assert.equal(own.fieldVitalMarks[0], scenario === 'boosted' ? 3 : healed ? 1 : 0);
+    assert.equal(own.fieldHp[0], scenario === 'removed' ? 0 : scenario === 'boosted' ? 7 : healed ? 5 : 4,
+      'Healing uses the actual maximum HP, including existing vital marks, and never heals a removed target');
+  }
+
+  const power = fixture('Tônico Revigorante', slot);
+  const own = power.state.game[slot];
+  own.leaderId = 'Leafae, Guardião da Floresta';
+  own.leaderVitalMarks = 3;
+  own.field[0] = 'Porco-espinho Furioso';
+  own.fieldHp[0] = 3;
+  assert.equal(activateLeaderPower(power.state, slot, power.broadcast, power.ask), true);
+  power.choices.shift().resolve('leafae-heal-0');
+  assert.equal(own.leaderVitalMarks, 1, 'Leafae spends three marks and receives one for the actual healing');
+  assert.equal(own.fieldVitalMarks[0], 1);
+  assert.equal(own.fieldHp[0], 5, 'The ally recovers one HP and gains one HP from its mark');
+}
+console.log('Healing: full HP vs actual recovery, ally vs leader triggers, partial healing, sacrifice, dynamic maximum HP and removed targets passed for both slots.');
 
 for (const slot of ['p1', 'p2']) {
   const spell = 'Espionagem Sorrateira';
