@@ -48,7 +48,7 @@ const previousHandCards = {
 const cardDefs = window.CARD_DEFS ?? [];
 const cardLookup = new Map();
 const CARD_BACK_ASSET = "ui/layout-background.ai.png";
-const ASSET_CACHE_VERSION = "2026-12-20-leaders-envs-equip-2";
+const ASSET_CACHE_VERSION = "2026-12-21-layout-2";
 const MULLIGAN_TIMEOUT_MS = 40000;
 const MATCH_RECONNECT_MAX_ATTEMPTS = 15;
 const MOBILE_PREVIEW_FAB_POSITION_KEY = "mytragor_mobile_preview_fab_position";
@@ -3706,7 +3706,7 @@ function getFragImage(playerState) {
         return asAssetPath("fragments/layout-fragmento_religioso.png");
     if (normalized.includes("sombr"))
         return asAssetPath("fragments/layout-fragmento_sombras.png");
-    return asAssetPath("fragments/FRAGMENTOS.png");
+    return asAssetPath("publicadas/fragments/FRAGMENTOS.thumb.webp");
 }
 function renderFragments(containerId, total, maxTotal, fragImage, spentFirst = false) {
     const container = document.getElementById(containerId);

@@ -31,10 +31,10 @@ function serverFixture(slot = 'p1') {
 }
 
 for (const slot of ['p1', 'p2']) {
-  for (const cancellation of [false, true]) {
+  for (const cancellation of [null, 'Constrição', 'Contrição']) {
     const state = serverFixture(slot);
     const enemySlot = slot === 'p1' ? 'p2' : 'p1';
-    if (cancellation) state.game[enemySlot].hand.push('Contrição');
+    if (cancellation) state.game[enemySlot].hand.push(cancellation);
     const events = [];
     let requests = 0;
     attack(state, slot, 0, { type: 'leader' }, (name, payload) => events.push({ name, payload }),
@@ -260,7 +260,10 @@ for (const extension of ['ts', 'js']) {
   if (extension === 'ts') network = ts.transpileModule(network, {
     compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext }
   }).outputText;
-  const networkModule = await import('data:text/javascript;base64,' + Buffer.from(network.replace('"colyseus.js"', JSON.stringify(pathToFileURL(require.resolve('colyseus.js')).href))).toString('base64'));
+  const accounts = 'data:text/javascript,export function accountAccessToken(){throw new Error("Unexpected login in combat test")}';
+  network = network.replace('"../account/runtime"', JSON.stringify(accounts))
+    .replace('"colyseus.js"', JSON.stringify(pathToFileURL(require.resolve('colyseus.js')).href));
+  const networkModule = await import('data:text/javascript;base64,' + Buffer.from(network).toString('base64'));
   const listeners = new Map();
   const received = [];
   const room = { onMessage(name, fn) { listeners.set(name, fn); }, onStateChange() {}, onLeave() {} };
@@ -271,4 +274,4 @@ for (const extension of ['ts', 'js']) {
   for (const name of ['attack_declared', 'attack_redirected', 'attack_cancelled', 'attack_resolved', 'effect_choice_required']) listeners.get(name)({});
   assert.deepEqual(received, ['attack_declared', 'attack_redirected', 'attack_cancelled', 'attack_resolved', 'reaction']);
 }
-console.log(`Combat presentation: 4 server scenarios, public spectator snapshots/relay, JS/TS network wiring and ${checks} timed UI scenarios passed.`);
+console.log(`Combat presentation: 6 server scenarios, public spectator snapshots/relay, JS/TS network wiring and ${checks} timed UI scenarios passed.`);

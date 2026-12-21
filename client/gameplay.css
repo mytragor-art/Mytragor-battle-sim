@@ -1149,7 +1149,7 @@ html,body{height:100%;font-family:-apple-system,system-ui,'Segoe UI',Roboto,'Hel
   border:1px solid rgba(148,163,184,.40);
   background:
     linear-gradient(180deg, rgba(15,23,42,.44), rgba(2,6,23,.56)),
-    var(--frag-img, url('/fragments/FRAGMENTOS.png')) center/cover no-repeat;
+    var(--frag-img, url('/publicadas/fragments/FRAGMENTOS.thumb.webp')) center/cover no-repeat;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -1163,7 +1163,7 @@ html,body{height:100%;font-family:-apple-system,system-ui,'Segoe UI',Roboto,'Hel
   filter: grayscale(1) saturate(.12) brightness(.58) contrast(.94);
   background:
     linear-gradient(180deg, rgba(255,255,255,.02), rgba(0,0,0,.22)),
-    var(--frag-img, url('/fragments/FRAGMENTOS.png')) center/cover no-repeat;
+    var(--frag-img, url('/publicadas/fragments/FRAGMENTOS.thumb.webp')) center/cover no-repeat;
   box-shadow:
     0 0 0 1px rgba(120,130,146,.18),
     0 8px 18px rgba(0,0,0,.34),
@@ -1174,7 +1174,7 @@ html,body{height:100%;font-family:-apple-system,system-ui,'Segoe UI',Roboto,'Hel
   filter:grayscale(0) saturate(1.12) brightness(1.04) contrast(1.06);
   background:
     linear-gradient(180deg, rgba(255,255,255,.20), rgba(255,255,255,.06) 38%, rgba(0,0,0,.06)),
-    var(--frag-img, url('/fragments/FRAGMENTOS.png')) center/cover no-repeat;
+    var(--frag-img, url('/publicadas/fragments/FRAGMENTOS.thumb.webp')) center/cover no-repeat;
   box-shadow:
     0 0 0 1px rgba(255,255,255,.26),
     0 0 12px rgba(255,255,255,.22),

@@ -16,11 +16,14 @@ const catalogContext = vm.createContext({ window: {} });
 vm.runInContext(await readFile(new URL('../public/cards/cartas.js', import.meta.url), 'utf8'), catalogContext);
 const catalog = JSON.parse(JSON.stringify(catalogContext.window.CARD_DEFS));
 const allies = catalog.filter(card => card.kind === 'ally' && card.img.startsWith('/allies/'));
-const updatedCards = catalog.filter(card => /^\/(?:allies|chosens|envs|equip)\//.test(card.img));
+const updatedCards = catalog.filter(card => /^\/(?:allies|chosens|envs|equip|spell|trick)\//.test(card.img));
+const fragments = ['arcano', 'marcial', 'religioso', 'sombras'].map(name => ({
+  name, img: `/fragments/layout-fragmento_${name}.png`
+}));
 const definitions = Object.fromEntries(updatedCards.map(card => [card.name, card]));
 assert.equal(allies.length, 36, 'All 36 replacement artworks must be used');
-assert.equal(updatedCards.length, 50, 'Use the 36 ally and 14 leader/environment/equipment artworks');
-for (const card of updatedCards) {
+assert.equal(updatedCards.length, 68, 'Use all starter card artworks');
+for (const card of [...updatedCards, ...fragments]) {
   assert.ok(!card.img.endsWith('.ai.png'), `Use the new layout for ${card.name}`);
   const original = new URL(`../public${card.img}`, import.meta.url);
   const thumbnail = new URL(`../public/publicadas${card.img.replace(/\.png$/, '.thumb.webp')}`, import.meta.url);
@@ -40,7 +43,7 @@ for (const card of updatedCards) {
 const gallery = await readFile(new URL('../public/ui/cards.html', import.meta.url), 'utf8');
 const galleryInline = [...gallery.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]).join('\n');
 const galleryParsed = ts.createSourceFile('gallery.js', galleryInline, ts.ScriptTarget.Latest, true);
-for (const [collection, folder] of [['ALLIES', 'allies'], ['CHOSENS', 'chosens'], ['ENVS', 'envs'], ['EQUIP', 'equip']]) {
+for (const [collection, folder] of [['ALLIES', 'allies'], ['CHOSENS', 'chosens'], ['ENVS', 'envs'], ['EQUIP', 'equip'], ['SPELL', 'spell'], ['TRICK', 'trick']]) {
   const declaration = galleryParsed.statements.filter(ts.isVariableStatement)
     .flatMap(node => [...node.declarationList.declarations]).find(node => node.name.getText(galleryParsed) === collection);
   assert.ok(declaration);
@@ -68,7 +71,15 @@ const legacyCards = [
   ['layout-livroinstavel', 'Livro Arcano Instável', 'equip'],
   ['layout-mantocouro', 'Manto de Couro', 'equip'],
   ['layout-orbeabsorcao', 'Orbe de Absorção', 'equip'],
-  ['layout-redomasanta', 'Redoma Santa', 'equip']
+  ['layout-redomasanta', 'Redoma Santa', 'equip'],
+  ['layout-aranhasmilicia', 'Aranhas Negras, Milícia', 'spell'],
+  ['layout-bemtreinado', 'Bem Treinado', 'spell'],
+  ['layout-frutoabencoado', 'Fruto Abençoado', 'spell'],
+  ['layout-quebraaco', 'Quebra-Aço', 'spell'],
+  ['layout-constricaoll', 'Constrição', 'trick'],
+  ['layout-aranhasemboscada', 'Aranhas Negras, Emboscada', 'trick'],
+  ['layout-alertafuga', 'Alerta de Fuga', 'trick'],
+  ['layout-interrupcaoperfeita', 'Interrupção Perfeita', 'trick']
 ];
 for (const extension of ['js', 'ts']) {
   const source = await readFile(new URL(`../src/pages/game.${extension}`, import.meta.url), 'utf8');
@@ -188,4 +199,4 @@ const expectedPreview = ['Ataque: 4', 'Resistência: 0', 'Vida: 8'];
 assert.deepEqual(builderContext.previewStats.children.map(item => item.textContent), expectedPreview);
 assert.deepEqual(Array.from(builderContext.buildMobileInspectCard(previewCard).stats), expectedPreview,
   'Desktop and mobile previews use the new attribute order, including zero resistance');
-console.log('Card layouts: 50 current WebP thumbnails, collections, JS/TS requests, legacy IDs and saved leaders, live stats and desktop/mobile previews passed.');
+console.log('Card layouts: 68 cards and 4 fragments, collections, JS/TS requests, legacy IDs and saved leaders, live stats and desktop/mobile previews passed.');

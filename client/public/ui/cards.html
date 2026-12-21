@@ -164,27 +164,27 @@
     
 
     const SPELL = [
-      "layout-ajudapovo.ai.png",
-      "layout-aranhasmilicia.ai.png",
-      "layout-bemtreinado.ai.png",
-      "layout-bomfruto.ai.png",
-      "layout-controlecorrenteza.ai.png",
-      "layout-espionagemsorrateira.ai.png",
-      "layout-frutoabencoado.ai.png",
-      "layout-invasaocativeiro.ai.png",
-      "layout-maosflamejantes.ai.png",
-      "layout-profanacaoterreno.ai.png",
-      "layout-quebraaco.ai.png",
-      "layout-sedevinganca.ai.png",
-      "layout-tonicorevigorante.ai.png",
-      "layout-trocaenergia.ai.png"
+      "layout-ajudapovo.png",
+      "layout-milicia.png",
+      "layout-magia_bemtreinado.png",
+      "layout-bomfruto.png",
+      "layout-controlecorrenteza.png",
+      "layout-espionagemsorrateira.png",
+      "layout-frutoabencoadoai.png",
+      "layout-invasaocativeiro.png",
+      "layout-maosflamejantes.png",
+      "layout-profanacaoterreno.png",
+      "layout-magia_quebraaco.png",
+      "layout-sedevinganca.png",
+      "layout-tonicorevigorante.png",
+      "layout-trocaenergia.png"
     ];
 
     const TRICK = [
-      "layout-alertafuga.ai.png",
-      "layout-aranhasemboscada.ai.png",
-      "layout-constricaoll.ai.png",
-      "layout-interrupcaoperfeita.ai.png"
+      "layout-truque_alertadefuga.png",
+      "layout-truque_emboscada.png",
+      "layout-constricao.png",
+      "layout-truque_interrupçãoperfeita.png"
     ];
 
     const collectionArea = document.getElementById('collectionArea');
@@ -208,11 +208,11 @@
 
     function withAssetVersion(dir, file){
       const versionedFiles = new Map([
-        ['../spell/layout-bomfruto.ai.png', '20260426-1'],
-        ['../spell/layout-frutoabencoado.ai.png', '20260426-1'],
-        ...CHOSENS.map(file => [`../chosens/${file}`, '2026-12-20-leaders-envs-equip-2']),
-        ...ENVS.map(file => [`../envs/${file}`, '2026-12-20-leaders-envs-equip-2']),
-        ...EQUIP.map(file => [`../equip/${file}`, '2026-12-20-leaders-envs-equip-2']),
+        ...SPELL.map(file => [`../spell/${file}`, '2026-12-21-layout-2']),
+        ...TRICK.map(file => [`../trick/${file}`, '2026-12-21-layout-2']),
+        ...CHOSENS.map(file => [`../chosens/${file}`, '2026-12-21-layout-2']),
+        ...ENVS.map(file => [`../envs/${file}`, '2026-12-21-layout-2']),
+        ...EQUIP.map(file => [`../equip/${file}`, '2026-12-21-layout-2']),
         ['../allies/layout-aerinnieloyl.png', '2026-12-20-aerin-2'],
         ['../allies/layout-Executor.png', '2026-12-20-layout-1'],
         ['../allies/layout-goblinsabotador.png', '2026-12-20-layout-1'],

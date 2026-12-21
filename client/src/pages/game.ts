@@ -101,7 +101,7 @@ type LaneTransferSnapshot = {
 const cardDefs = (window as Window & { CARD_DEFS?: CardDef[] }).CARD_DEFS ?? [];
 const cardLookup = new Map<string, CardDef>();
 const CARD_BACK_ASSET = "ui/layout-background.ai.png";
-const ASSET_CACHE_VERSION = "2026-12-20-leaders-envs-equip-2";
+const ASSET_CACHE_VERSION = "2026-12-21-layout-2";
 const MULLIGAN_TIMEOUT_MS = 40_000;
 const MATCH_RECONNECT_MAX_ATTEMPTS = 15;
 const MOBILE_PREVIEW_FAB_POSITION_KEY = "mytragor_mobile_preview_fab_position";
@@ -3688,7 +3688,7 @@ function getFragImage(playerState: any): string {
 	if (normalized.includes("marcial")) return asAssetPath("fragments/layout-fragmento_marcial.png");
 	if (normalized.includes("santa") || normalized.includes("relig")) return asAssetPath("fragments/layout-fragmento_religioso.png");
 	if (normalized.includes("sombr")) return asAssetPath("fragments/layout-fragmento_sombras.png");
-	return asAssetPath("fragments/FRAGMENTOS.png");
+	return asAssetPath("publicadas/fragments/FRAGMENTOS.thumb.webp");
 }
 
 function renderFragments(containerId: "you-fragsDock" | "ai-fragsDock", total: unknown, maxTotal: unknown, fragImage: string, spentFirst: boolean = false): void {

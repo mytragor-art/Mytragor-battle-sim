@@ -745,7 +745,7 @@ function handleDestroyedAllyTriggers(
 	const owner = asPlayer(state, ownerSlot) as any;
 	const def = findCardDef(destroyedCardId) as any;
 	const freePosForReaction = firstEmptyFieldPos(owner);
-	if (freePosForReaction >= 0 && owner.grave.some(canReviveWithAlerta)) {
+	if (reason?.fromCombat && freePosForReaction >= 0 && owner.grave.some(canReviveWithAlerta)) {
 		const reactionOptions: ChoiceOption[] = [];
 		for (let index = 0; index < owner.hand.length; index += 1) {
 			const cid = String(owner.hand[index] || "");
@@ -3002,7 +3002,7 @@ export function playCard(state: MatchState, slot: Slot, cardId: string, targetPo
 		return;
 	}
 	if (String(cardDef?.effect || "") === "freeser" && isSpellOrTrickKind(actualKind)) {
-		broadcast("error", { text: "Contrição é um truque reativo: ela ativa da mão quando um inimigo declara um ataque." });
+		broadcast("error", { text: "Constrição é um truque reativo: ela ativa da mão quando um inimigo declara um ataque." });
 		return;
 	}
 	if (isTrickKind(actualKind)) {

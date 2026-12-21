@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { MatchState } = require('../../server/dist/rooms/schema/MatchState.js');
-const { activateLeaderPower, initGame, playCard } = require('../../server/dist/rooms/match/matchEngine.js');
+const { activateLeaderPower, attack, initGame, playCard } = require('../../server/dist/rooms/match/matchEngine.js');
 const { findCardDef } = require('../../server/dist/game/cardCatalog.js');
 const { relaySpectatorEvent, subscribeSpectatorChannel } = require('../../server/dist/rooms/spectatorBridge.js');
 const observer = 'Aranhas Negras, Observadora';
@@ -111,7 +111,7 @@ for (const [source, target, cancel] of [
   assert.deepEqual(Array.from(p1.hand), [gladiator]);
 }
 
-for (const cost of [5, 6]) {
+for (const [combat, cost] of [[false, 5], [true, 5], [true, 6]]) {
   const { state, p1, p2 } = fixture();
   const martial = 'Gladiador Implacável';
   const def = findCardDef(martial);
@@ -123,19 +123,30 @@ for (const cost of [5, 6]) {
     p2.fieldHp[0] = 3;
     p2.grave.push(martial);
     p2.hand.push('Alerta de Fuga');
-    activateLeaderPower(state, 'p1', noop, (slot, request, resolve) => {
+    const revive = combat && cost === 5;
+    const choose = (slot, request, resolve) => {
       if (slot === 'p1') {
         assert.ok(request.options.every(o => o.side === 'p2'));
         resolve(request.options.find(o => o.cardId === gladiator).id);
       } else {
-        assert.equal(cost, 5, 'No reaction without eligible targets');
+        assert.ok(revive, 'Alerta requires a combat loss and an eligible target');
         resolve(request.options[0].id);
       }
-    });
+    };
+    if (combat) {
+      state.game.phase = 'COMBAT';
+      p1.field[0] = 'Cão de Caça Feroz';
+      p1.fieldHp[0] = 4;
+      p2.fieldTapped[0] = true;
+      attack(state, 'p1', 0, { type: 'ally', targetPos: 0 }, noop, sets(), sets(), sets(), choose);
+    } else {
+      activateLeaderPower(state, 'p1', noop, choose);
+    }
     assert.equal(p2.hp, 30);
     assert.ok(p2.grave.includes(gladiator));
-    assert.equal(p2.field[0], cost === 5 ? martial : '');
-    assert.equal(p2.fragments, cost === 5 ? 8 : 10);
+    assert.equal(p2.field[0], revive ? martial : '');
+    assert.equal(p2.fragments, revive ? 8 : 10);
+    assert.equal(p2.hand.includes('Alerta de Fuga'), !revive);
   } finally {
     def.cost = originalCost;
   }

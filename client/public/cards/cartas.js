@@ -214,28 +214,28 @@ name: 'Tamanduá Guardião', kind: 'ally', aliases: ['layout-tamanduaguardiao'],
 
   // Magias, Equipamentos, Ambientes, Truques
   {
-  name: 'Mãos Flamejantes', kind: 'spell', img: '/spell/layout-maosflamejantes.ai.png', cost: 2, classe: '', tipo: 'Magia', filiacao: 'Arcana', effect: 'dano_2_inimigo', text: 'Escolha 1 personagem em campo, cause 2 de Dano.'
+  name: 'Mãos Flamejantes', kind: 'spell', img: '/spell/layout-maosflamejantes.png', cost: 2, classe: '', tipo: 'Magia', filiacao: 'Arcana', effect: 'dano_2_inimigo', text: 'Escolha 1 personagem em campo, cause 2 de dano nele.'
   },
   {
-    name: 'Espionagem Sorrateira', kind: 'spell', img: '/spell/layout-espionagemsorrateira.ai.png', cost: 4, classe: '', tipo: 'Magia', filiacao: 'Sombras', effect: 'espionagem_sorrateira',
-    text: 'Olhe as cartas da mão do seu oponente. Escolha uma\ncarta "Religioso", "Marcial" e "Arcano" dentre elas e\ndescarte-a.'
+    name: 'Espionagem Sorrateira', kind: 'spell', img: '/spell/layout-espionagemsorrateira.png', cost: 4, classe: '', tipo: 'Magia', filiacao: 'Sombras', effect: 'espionagem_sorrateira',
+    text: 'Olhe as cartas da mão do seu oponente. Escolha 1 carta "Religioso", "Marcial" ou "Arcano" dentre elas e descarte-a.'
   },
   {
-    name: 'Profanação de Terreno', kind: 'spell', img: '/spell/layout-profanacaoterreno.ai.png', cost: 3, classe: '', tipo: 'Magia', filiacao: 'Neutra', effect: 'destroy_env',
+    name: 'Profanação de Terreno', kind: 'spell', img: '/spell/layout-profanacaoterreno.png', cost: 3, classe: '', tipo: 'Magia', filiacao: 'Neutra', effect: 'destroy_env',
     text: 'Destrua 1 Ambiente em campo.'
   },
   {
-    name: 'Controle de Correntezas', kind: 'spell', img: '/spell/layout-controlecorrenteza.ai.png', cost: 4, classe: '', tipo: 'Magia', filiacao: 'Religioso', effect: 'destroy_enemy_ally',
-    text: 'Destrua um Aliado do oponente em campo.'
+    name: 'Controle de Correntezas', kind: 'spell', img: '/spell/layout-controlecorrenteza.png', cost: 4, classe: '', tipo: 'Magia', filiacao: 'Religioso', effect: 'destroy_enemy_ally',
+    text: 'Destrua 1 aliado no campo do oponente.'
   },
   {
-    name: 'Ajuda do Povo', kind: 'spell', img: '/spell/layout-ajudapovo.ai.png', cost: 3, classe: '', tipo: 'Magia', filiacao: 'Arcana', effect: 'ajuda_do_povo',
-    text: 'Convoque 2 Totens "Cidadãos Unidos" no seu lado do\ncampo. Eles são Cidadão, Humano, vida 1, Ataque 1 e\nResistência 1.'
+    name: 'Ajuda do Povo', kind: 'spell', img: '/spell/layout-ajudapovo.png', cost: 3, classe: '', tipo: 'Magia', filiacao: 'Arcana', effect: 'ajuda_do_povo',
+    text: 'Convoque até 2 Totens "Cidadãos Unidos", Cidadão, Humano, Ataque 1, Resistência 1 e Vida 1, no seu lado do campo.'
   },
     {
-      name: 'Contrição',
+      name: 'Constrição',
       kind: 'truque',
-      img: '/trick/layout-constricaoll.ai.png',
+      aliases: ['Contrição', 'layout-constricaoll'], img: '/trick/layout-constricao.png',
       cost: 4,
       classe: '',
       tipo: 'Truque',
@@ -246,28 +246,28 @@ name: 'Tamanduá Guardião', kind: 'ally', aliases: ['layout-tamanduaguardiao'],
     {
       name: 'Aranhas Negras, Emboscada',
       kind: 'truque',
-      img: '/trick/layout-aranhasemboscada.ai.png',
+      aliases: ['layout-aranhasemboscada'], img: '/trick/layout-truque_emboscada.png',
       cost: 3,
       classe: '',
       tipo: 'Truque',
       filiacao: 'Sombras',
       effect: 'aranhas_emboscada',
       effectValue: 3,
-      text: 'Quando um oponente declarar um Ataque: O\npersonagem atacante perde 3 de Ataque até o final\ndaquele embate. Se você controlar um Aliado com\n"Aranhas Negras" no nome, compre 1 carta.'
+      text: 'Quando um oponente declarar um ataque: o personagem atacante recebe -3 de ataque até o final daquele embate. Se você controlar 1 aliado com "Aranhas Negras" no nome, compre 1 carta.'
     },
   {
-    name: 'Interrupção Perfeita', kind: 'truque', img: '/trick/layout-interrupcaoperfeita.ai.png', cost: 2, classe: '', tipo: 'Truque', filiacao: 'Arcana', effect: 'anular_magia_truque', text: 'Quando seu oponente ativar uma carta de Magia: Anule\no efeito da carta ativada.'
+    name: 'Interrupção Perfeita', kind: 'truque', aliases: ['layout-interrupcaoperfeita'], img: '/trick/layout-truque_interrupçãoperfeita.png', cost: 2, classe: '', tipo: 'Truque', filiacao: 'Arcana', effect: 'anular_magia_truque', text: 'Quando um oponente ativar 1 carta de magia: anule o efeito da carta ativada.'
   },
     {
       name: 'Alerta de Fuga',
       kind: 'truque',
-      img: '/trick/layout-alertafuga.ai.png',
+      aliases: ['layout-alertafuga'], img: '/trick/layout-truque_alertadefuga.png',
       cost: 2,
       classe: '',
       tipo: 'Truque',
       filiacao: 'Marcial',
       effect: 'bem_treinado',
-      text: 'Quando um aliado do seu lado do campo for enviado\npara o cemitério: Escolha 1 Aliado "Marcial", "custo 5\nou menos", no seu cemitério e convoque-o para o\ncampo.'
+      text: 'Quando um aliado do seu lado do campo for enviado para o cemitério devido a um combate: escolha 1 aliado "Marcial", custo 5 ou menos, no seu cemitério e convoque-o para seu lado do campo.'
     },
   {
     name: 'Tempestade Arcana', kind: 'env', aliases: ['layout-tempestadearcana'], img: '/envs/layout-ambiente-tempestade.png', cost: 3, classe: '', tipo: 'Ambiente', filiacao: 'Arcana', effect: 'arcana_draw', text: 'Enquanto esta carta estiver em campo, jogadores cujo\nEscolhido seja "Arcano", compram 1 carta adicional na\nsua Fase Inicial. Este efeito não é opcional. Este efeito\nnão é acumulativo, caso haja outra "Tempestade Arcana"\nem campo.'
@@ -317,32 +317,32 @@ name: 'Tamanduá Guardião', kind: 'ally', aliases: ['layout-tamanduaguardiao'],
     text: 'O personagem equipado recebe +1 de ataque.\nQuando esta carta for do campo para o cemitério,\ncause 2 de dano ao Escolhido do oponente.'
   },
   {
-    name: 'Tônico Revigorante', kind: 'spell', img: '/spell/layout-tonicorevigorante.ai.png', cost: 2, classe: '', tipo: 'Magia', filiacao: 'Arcana',
+    name: 'Tônico Revigorante', kind: 'spell', img: '/spell/layout-tonicorevigorante.png', cost: 2, classe: '', tipo: 'Magia', filiacao: 'Arcana',
     escolha1: true, effectA: { type: 'heal', value: 3 }, effectB: { type: 'draw', value: 1 }, text: 'Escolha 1:\n• Escolha 1 personagem, cure 3 de vida dele.\n• Compre 1 carta.'
   },
    {
-    name: 'Bem Treinado', kind: 'spell', img: '/spell/layout-bemtreinado.ai.png', 
+    name: 'Bem Treinado', kind: 'spell', aliases: ['layout-bemtreinado'], img: '/spell/layout-magia_bemtreinado.png',
     cost: 5,
     classe: '', tipo: 'Magia', filiacao: 'Marcial', escolha1: true,
-    effectA: { type: 'exhaust_martial_to_displace_ally' }, effectB: { type: 'search_deck', query: {kind: 'spell', filiacao: 'Marcial'}, max:12, shuffleAfter: true }, text: 'Escolha 1:\n• Exaure um aliado "Marcial" que você controla, então\ndesloque 1 aliado do oponente.\n• Adicione 1 carta de magia "Marcial" do seu baralho\npara sua mão. Em seguida embaralhe seu baralho.'
+    effectA: { type: 'exhaust_martial_to_displace_ally' }, effectB: { type: 'search_deck', query: {kind: 'spell', filiacao: 'Marcial'}, max:12, shuffleAfter: true }, text: 'Escolha 1:\n• Exaure 1 aliado "Marcial" que você controla, então desloque 1 aliado do oponente.\n• Adicione 1 carta de magia "Marcial" do seu baralho para sua mão. Depois embaralhe seu baralho.'
   },
   {
-  name: 'Fruto Abençoado', kind: 'spell', img: '/spell/layout-frutoabencoado.ai.png?v=20260426-1', cost: 0, classe: '', tipo: 'Magia', filiacao: 'Neutra', escolha1: true, resolveZone: 'banished',
+  name: 'Fruto Abençoado', kind: 'spell', aliases: ['layout-frutoabencoado'], img: '/spell/layout-frutoabencoadoai.png', cost: 0, classe: '', tipo: 'Magia', filiacao: 'Neutra', escolha1: true, resolveZone: 'banished',
     effectA: { type: 'heal', value: 1 },
     effectB: { type: 'fragment_back', value: 1 },
-    text: 'Escolha 1:\n• Cure 1 de vida de um personagem no campo.\n• Recupere 1 Fragmento.\n\nDesloque esta carta após a resolução de seu efeito.'
+    text: 'Escolha 1:\n• Cure 1 de vida de 1 personagem no campo.\n• Recupere 1 Fragmento.\n\nDesloque esta carta após a resolução deste efeito.'
   },
   {
-    name: 'Invasão de Cativeiro', kind: 'spell', img: '/spell/layout-invasaocativeiro.ai.png', cost: 3, classe: '', tipo: 'Magia', filiacao: 'Neutra', escolha1: true,
+    name: 'Invasão de Cativeiro', kind: 'spell', img: '/spell/layout-invasaocativeiro.png', cost: 3, classe: '', tipo: 'Magia', filiacao: 'Neutra', escolha1: true,
     effectA: { type: 'tap_enemy_ally' },
     effectB: { type: 'atk_temp', value: 1 },
-    text: 'Escolha 1:\n• Exaure 1 Aliado do oponente\n• Escolha 1 Aliado em campo, Ele Recebe +1 de Ataque\naté o fim do turno.'
+    text: 'Escolha 1:\n• Exaure 1 aliado do oponente.\n• Escolha 1 aliado em campo, ele recebe +1 de ataque até o fim do turno.'
   },
   {
-    name: 'Quebra-Aço', kind: 'spell', img: '/spell/layout-quebraaco.ai.png', cost: 1, classe: '', tipo: 'Magia', filiacao: 'Neutra', effect: 'destroy_equip', text: 'Destrua 1 Equipamento em campo.'
+    name: 'Quebra-Aço', kind: 'spell', aliases: ['Quebra aço', 'layout-quebraaco'], img: '/spell/layout-magia_quebraaco.png', cost: 1, classe: '', tipo: 'Magia', filiacao: 'Neutra', effect: 'destroy_equip', text: 'Destrua 1 equipamento em campo.'
   },
   {
-    name: 'Sede de Vingança', kind: 'spell', img: '/spell/layout-sedevinganca.ai.png', cost: 5, classe: '', tipo: 'Magia', filiacao: 'Marcial', effect: 'sede_vinganca', effectValue: 3, text: 'Você pode ativar Sede de Vingança uma vez por turno.\nEscolha 1 personagem "Guerreiro" que você controla,\nele recebe +3 de ataque até o fim do turno. Se ele\nderrotar 1 aliado do oponente, neste turno, compre 1\ncarta.'
+    name: 'Sede de Vingança', kind: 'spell', img: '/spell/layout-sedevinganca.png', cost: 5, classe: '', tipo: 'Magia', filiacao: 'Marcial', effect: 'sede_vinganca', effectValue: 3, text: 'Escolha 1 personagem "Guerreiro" que você controla. Ele recebe +3 de ataque até o final do turno. Se ele derrotar 1 aliado do oponente em combate neste turno e tirá-lo de campo, compre 1 carta.\nVocê pode ativar "Sede de Vingança" apenas 1x por turno.'
   },
   {
     name: 'Gladiador Implacável', kind: 'ally', img: '/allies/layout-gladiadorimplacavel.png', cost: 5, classe: 'Guerreiro', tipo: 'Humano', filiacao: 'Marcial', ac: 0, hp: 4, maxHp: 4, damage: 3, atkBonus: 3, keywords: [], effect: 'buff_on_kill', effectValue: { atk: 1, ac: 1 }, text: 'Quando este Aliado Derrotar 1 personagem em combate e enviá-lo para o cemitério, coloque 1 marcador "Sangue" neste Aliado. Ele recebe +1 de ataque e +1 de resistência para cada marcador "sangue" nele.'
@@ -355,7 +355,7 @@ name: 'Tamanduá Guardião', kind: 'ally', aliases: ['layout-tamanduaguardiao'],
   },
   // Exemplo: carta que exige pagar vida de um aliado em vez de fragmentos
   {
-    name: 'Aranhas Negras, Milícia', kind: 'spell', img: '/spell/layout-aranhasmilicia.ai.png', cost: 3, classe: '', tipo: 'Magia', filiacao: 'Sombras', effect: 'blood_sacrifice', effectValue: { selfDamage: 3, enemyDamage: 4 }, text: 'Cause 3 de dano em um Personagem que você controla.\nSe o fizer, cause 4 de dano em 1 Personagem inimigo.'
+    name: 'Aranhas Negras, Milícia', kind: 'spell', aliases: ['layout-aranhasmilicia'], img: '/spell/layout-milicia.png', cost: 3, classe: '', tipo: 'Magia', filiacao: 'Sombras', effect: 'blood_sacrifice', effectValue: { selfDamage: 3, enemyDamage: 4 }, text: 'Cause 3 de dano em 1 personagem que você controla. Se o fizer, cause 4 de dano em 1 personagem inimigo.'
   },
    // Adicione todas as cartas reais aqui!
   {
@@ -365,8 +365,8 @@ name: 'Tamanduá Guardião', kind: 'ally', aliases: ['layout-tamanduaguardiao'],
   
   // --- Cartas de exemplo para testar search_deck ---
  {
-    name: 'Bom Fruto', kind: 'spell', img: '/spell/layout-bomfruto.ai.png?v=20260426-1', cost: 2, classe: '', tipo: 'Magia', filiacao: 'Religioso',
-    effect: 'search_deck', query: { name: 'Fruto Abençoado' }, max: 12, title: 'Buscar Fruto Abençoado', shuffleAfter: true, text: 'Procure em seu baralho por 1 carta "Fruto Abençoado",\nrevele-a e coloque-a em sua mão. Embaralhe seu\nbaralho'
+    name: 'Bom Fruto', kind: 'spell', img: '/spell/layout-bomfruto.png', cost: 2, classe: '', tipo: 'Magia', filiacao: 'Religioso',
+    effect: 'search_deck', query: { name: 'Fruto Abençoado' }, max: 12, title: 'Buscar Fruto Abençoado', shuffleAfter: true, text: 'Procure em seu baralho 1 carta "Fruto Abençoado", revele-a e coloque-a em sua mão. Embaralhe seu baralho.'
   },
   {
     name: 'Aranhas Negras, Observadora', kind: 'ally', aliases: ['layout-aranhasobservadora'], img: '/allies/observadora, aranhas.png', cost: 1, classe: 'Cidadão', tipo: 'Elfo', filiacao: 'Sombras',
@@ -374,8 +374,8 @@ name: 'Tamanduá Guardião', kind: 'ally', aliases: ['layout-tamanduaguardiao'],
     effect: 'aranhas_observadora', max: 5, text: 'Quando este Aliado for convocado, olhe 5 cartas do topo do seu baralho, escolha 1 carta com "Aranhas Negras" dentre elas e adicione à sua mão, então coloque as restantes no fundo do seu baralho. Aranhas Negras, Observadora só pode ser ativada 1x por turno.'
   },
   {
-    name: 'Troca de Energia', kind: 'spell', img: '/spell/layout-trocaenergia.ai.png', cost: 4, classe: '', tipo: 'Magia', filiacao: 'Religioso',
-    effect: 'amizade_floresta', effectValue: { damageToAnimal: 2, healValue: 4 }, text: 'Escolha um aliado "Animal" que você controla. Cause 2\nde Dano no aliado escolhido, em seguida, cure 4 de vida\ndo seu Escolhido.'
+    name: 'Troca de Energia', kind: 'spell', img: '/spell/layout-trocaenergia.png', cost: 4, classe: '', tipo: 'Magia', filiacao: 'Religioso',
+    effect: 'amizade_floresta', effectValue: { damageToAnimal: 2, healValue: 4 }, text: 'Escolha 1 aliado "Animal" que você controla. Cause 2 de dano no aliado selecionado, então cure 4 de vida do seu Escolhido.'
   },
   // Cartão de teste para self_discard -> força o inimigo a descartar 1 carta aleatória
   {

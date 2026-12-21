@@ -61,6 +61,9 @@ assert.equal(decodeDeck(encodeDeck(unicode)).deckName, unicode.deckName);
 assert.equal(decodeDeck(encodeDeck(unicode)).fragImg, unicode.fragImg);
 const alias = { ...ranza, leaderKey: '', leader: 'Valbrak, Heroi do Povo', cards: ['Valbrak, Heroi do Povo'] };
 assert.equal(decodeDeck(encodeDeck(alias)).leaderKey, 'valbrak');
+const oldTrick = { ...ranza, cards: ['Contrição'] };
+assert.equal(encodeDeck(oldTrick), encodeDeck({ ...oldTrick, cards: ['Constrição'] }));
+assert.deepEqual(plain(decodeDeck(encodeDeck(oldTrick)).cards), ['Constrição']);
 assert.deepEqual(plain(decodeDeck(encodeDeck({ cards: [], leader: '', deckName: '' }))),
   { leaderName: '', leaderKey: '', cards: [], fragImg: null, deckName: '' });
 
