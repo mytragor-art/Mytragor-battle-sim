@@ -8,8 +8,18 @@ const backendProxy = {
 	rewrite: (path: string) => path.replace(/^\/colyseus/, "")
 };
 
-export default defineConfig(({ mode }) => {
-	const publicKey = loadEnv(mode, ".", "VITE_").VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+export default defineConfig(({ mode, command }) => {
+	const env = loadEnv(mode, ".", "VITE_");
+	const publicKey = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+	if (command === "build" && process.env.VERCEL_ENV === "production") {
+		if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.VITE_SUPABASE_URL?.trim() || "") || !publicKey) {
+			throw new Error("Produção: configure VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY na Vercel.");
+		}
+		const endpoint = new URL(env.VITE_SERVER_URL?.trim() || "about:blank");
+		if (endpoint.protocol !== "wss:" || !endpoint.hostname) {
+			throw new Error("Produção: configure VITE_SERVER_URL com o endereço wss:// do servidor.");
+		}
+	}
 	if (publicKey && !publicKey.startsWith("sb_publishable_")) {
 		let publicRole = false;
 		try {

@@ -10,7 +10,7 @@
 
 	const CARD_BACK_IMAGE = "layout-background.ai.png";
 	const DECK_EDIT_DRAFT_KEY = "mytragor_deck_edit_draft";
-	const ASSET_CACHE_VERSION = "2026-12-21-layout-2";
+	const ASSET_CACHE_VERSION = "2026-12-22-frame-63x88";
 
 	function accountReady() {
 		if (global.MytragorAccount) return global.MytragorAccount.ready;
@@ -181,6 +181,9 @@
 				normalized = normalized.slice("assets/".length);
 			}
 
+			if (/^(?:allies|spell|equip|envs|chosens|fragments|trick|coleções)\/.+\.(?:png|jpe?g|webp|avif)$/i.test(normalized)) {
+				normalized = `publicadas/${normalized.replace(/\.(?:png|jpe?g|webp|avif)$/i, ".png")}`;
+			}
 			const candidate = inLegacyAssetsUi || inUi ? `../${normalized}` : normalized;
 			return withAssetVersion(new URL(candidate, href).href);
 		} catch {

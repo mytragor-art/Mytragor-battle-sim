@@ -1487,6 +1487,11 @@ html,body{height:100%;font-family:-apple-system,system-ui,'Segoe UI',Roboto,'Hel
   display:block;
 }
 
+img[data-card-artwork="true"],
+img.slotCardImg[data-card-artwork="true"]{
+  object-fit:contain !important;
+}
+
 .card.slotCard .slotCardFallback,
 .card.slotCard.slotCardBack{
   width:100%;

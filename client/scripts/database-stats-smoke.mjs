@@ -233,10 +233,18 @@ try {
 	console.log("PASS Outbox: offline/restart recovery, no deletion before confirmation, delayed-start/terminal race, lost acknowledgement retry, corruption preserved without blocking gameplay.");
 
 	Object.assign(process.env, env);
+	const testSession = "test.account.session";
 	globalThis.fetch = async (input, init) => {
 		const request = new Request(input, init);
 		if (!request.url.startsWith(env.SUPABASE_URL)) return originalFetch(input, init);
 		const name = new URL(request.url).pathname.split("/").pop();
+		if (name === "mytragor_feature_status" || name === "user") {
+			assert.equal(request.headers.get("apikey"), env.SUPABASE_PUBLISHABLE_KEY);
+			assert.equal(request.headers.get("Authorization"), `Bearer ${testSession}`);
+			if (name === "user") return Response.json({ id: A, is_anonymous: false });
+			const { p_feature_id } = await request.json();
+			return Response.json((await asRole("authenticated", "select * from mytragor_feature_status($1)", [p_feature_id])).rows);
+		}
 		assert.equal(request.headers.get("apikey"), name === "mytragor_public_usage_stats" ? env.SUPABASE_PUBLISHABLE_KEY : env.SUPABASE_STATS_SECRET_KEY);
 		assert.equal(request.headers.get("Authorization"), null);
 		const body = await request.json();
@@ -266,7 +274,7 @@ try {
 	const joinToken = `private-test-${randomUUID()}`;
 	const room = await new Client(endpoint.replace("http", "ws")).create("solo_match", {
 		joinToken, seatReservation: { joinToken, lobbySessionId: joinToken, slot: "p1", displayName: "PRIVATE_ROOM_PLAYER" },
-		p1: deck, p2: deck, bot: deck
+		p1: deck, p2: deck, bot: deck, inventoryTokens: { p1: testSession }
 	});
 	room.onMessage("*", () => {});
 	room.onStateChange(state => {

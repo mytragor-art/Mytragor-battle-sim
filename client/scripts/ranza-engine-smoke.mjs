@@ -210,10 +210,12 @@ const thumb = new URL(image.href.replace('/public/', '/public/publicadas/').repl
 const [originalStat, thumbStat, metadata] = await Promise.all([stat(image), stat(thumb), sharp(await readFile(thumb)).metadata()]);
 assert.ok(thumbStat.size < originalStat.size / 2, 'Gameplay thumbnail must be substantially smaller');
 assert.ok(metadata.width <= 420 && metadata.height <= 580);
-const expectedThumb = await sharp(await readFile(image))
-  .resize({ width: 420, height: 580, fit: 'inside', withoutEnlargement: true })
+assert.equal(metadata.width * 88, metadata.height * 63);
+const display = new URL(image.href.replace('/public/', '/public/publicadas/'));
+const resizedThumb = await sharp(await readFile(display))
+  .resize({ width: 378, height: 528, fit: 'inside', withoutEnlargement: true })
   .webp({ quality: 82 }).toBuffer();
-assert.deepEqual(await readFile(thumb), expectedThumb, 'Gameplay thumbnail must reflect the current original image');
+assert.deepEqual(await readFile(thumb), resizedThumb, 'Gameplay thumbnail must reflect the current original image without outside padding');
 
 const { canAttackTargetQuiet } = await import(`data:text/javascript;base64,${Buffer.from(await readFile(new URL('../src/game/battle.js', import.meta.url))).toString('base64')}`);
 const runtime = {

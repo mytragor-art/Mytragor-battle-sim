@@ -34,6 +34,7 @@ try {
 		}
 		await db.exec(await readFile(new URL(name, migrations), "utf8"));
 	}
+	await db.exec("update mytragor_feature_releases set starts_at=statement_timestamp()+interval '1 day' where id='accounts_and_decks'");
 	assert.equal((await hook("Novo")).error.http_code, 403, "Signup stays closed before launch");
 	await db.exec("update mytragor_feature_releases set control='forced_on' where id='accounts_and_decks'");
 	for (const value of [undefined, "", "   ", "\u0301", "x".repeat(19), 123]) {

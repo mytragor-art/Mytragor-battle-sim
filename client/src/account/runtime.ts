@@ -55,8 +55,10 @@ export const accountsRelease = new ReleaseGate(async () => {
 });
 
 export function releaseMessage(): string {
+	if (configError) return configError;
+	if (!supabase) return "Modo visitante: as contas estão desativadas neste ambiente. Seus baralhos ficam neste navegador.";
 	const state = accountsRelease.state;
-	if (!state) return "Nao foi possivel confirmar a liberacao de contas. O modo visitante continua disponivel.";
+	if (!state) return "Não foi possível consultar as contas. Verifique sua conexão e tente novamente.";
 	if (state.enabled) return state.public_enabled ? "Contas e baralhos na nuvem liberados." : "Acesso antecipado autorizado para esta conta.";
 	const date = new Intl.DateTimeFormat("pt-BR", {
 		timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short"
@@ -64,11 +66,15 @@ export function releaseMessage(): string {
 	return `Contas e baralhos na nuvem indisponiveis no momento. Lancamento previsto: ${date} (Brasilia). Continue como visitante.`;
 }
 
-async function synchronizeSession(id: string | null): Promise<void> {
+function updateSessionOwner(id: string | null): void {
 	if (authUserId !== id) {
 		authUserId = id;
 		accountsRelease.invalidate();
 	}
+}
+
+async function synchronizeSession(id: string | null): Promise<void> {
+	if (id !== authUserId) return;
 	try { await accountsRelease.refresh(); }
 	catch (error) { reportAccountError(error, false); return; }
 	if (id && accountStore.userId === id) await accountStore.loadProfile();
@@ -83,7 +89,8 @@ export const accountReady = (async () => {
 	if (!supabase) return;
 	const { data, error } = await supabase.auth.getSession();
 	if (error) reportAccountError(error);
-	try { await synchronizeSession(data.session?.user.id || null); }
+	updateSessionOwner(data.session?.user.id || null);
+	try { await synchronizeSession(authUserId); }
 	catch (failure) { reportAccountError(failure); }
 })();
 void accountReady.catch(reportAccountError);
@@ -92,7 +99,10 @@ supabase?.auth.onAuthStateChange((event, session) => {
 	if (event === "PASSWORD_RECOVERY") recoveringPassword = true;
 	if (event === "SIGNED_OUT") recoveringPassword = false;
 	if (event === "INITIAL_SESSION") return;
-	setTimeout(() => { void synchronizeSession(session?.user.id || null).catch(reportAccountError); }, 0);
+	// Invalidate the previous account before the login handler starts its release check.
+	const id = session?.user.id || null;
+	updateSessionOwner(id);
+	setTimeout(() => { void synchronizeSession(id).catch(reportAccountError); }, 0);
 });
 
 function refreshRelease(): void {

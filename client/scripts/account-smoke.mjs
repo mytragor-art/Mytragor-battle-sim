@@ -443,7 +443,15 @@ try {
 	const scheduled = await accountPage(null, { releaseEnabled: false });
 	assert.equal(scheduled.elements.get("auth-form").hidden, true);
 	assert.equal(scheduled.elements.get("early-access").hidden, false);
-	assert.match(scheduled.elements.get("release-status").textContent, /20\/12\/2026/);
+	assert.match(scheduled.elements.get("account-status").textContent, /20\/12\/2026/);
+	const homeGuest = await accountPage(null, { hasAccountRoot: false, pagePath: "/" });
+	assert.equal(homeGuest.links[0].textContent, "Conta / Entrar");
+	homeGuest.runtime.accountsRelease.state = null;
+	homeGuest.browserWindow.dispatchEvent({ type: "mytragor:release-change" });
+	assert.equal(homeGuest.links[0].textContent, "Contas indisponíveis");
+	homeGuest.runtime.supabase = null;
+	homeGuest.browserWindow.dispatchEvent({ type: "mytragor:release-change" });
+	assert.equal(homeGuest.links[0].textContent, "Modo visitante");
 	assert.deepEqual((await accountPage("signup", { releaseEnabled: false })).redirects, []);
 	assert.equal((await accountPage("signup")).signups[0].options.data.nickname, "Novo Jogador");
 	const emptyNickname = await accountPage("signup", { signupNickname: "   " });

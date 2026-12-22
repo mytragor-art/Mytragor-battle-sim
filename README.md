@@ -12,8 +12,18 @@ Cadastro/login por e-mail, recuperação de senha, apelido e baralhos por conta:
 veja [configuração, migração segura e checklist de validação](supabase/README.md).
 Cadastro exige apelido exclusivo, ignorando caixa, acentos e espaços extras.
 Cada conta pode guardar até 15 baralhos na nuvem; o limite não se aplica ao modo local.
-O modo visitante continua disponível sem Supabase. Configuração e validação no
-projeto remoto de São Paulo são obrigatórias antes de publicar esta integração.
+Sem Supabase, o teste local mostra **Modo visitante** e guarda baralhos no navegador.
+**Contas indisponíveis** indica falha na consulta; **Contas: em breve** indica
+que o banco confirmou que o acesso ainda não está liberado.
+
+Em 22/12/2026, a consulta pública de `accounts_and_decks` confirmou a liberação
+no Supabase. Com a integração ativa, jogar solo ou PvP exige login; assistir não.
+O build de produção da Vercel exige `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
+e `VITE_SERVER_URL` (`wss://`). O servidor no Railway ou com `NODE_ENV=production`
+valida `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` antes de abrir a porta.
+Essas verificações locais de configuração não confirmam conectividade ou validade
+das chaves. Publique cliente e servidor juntos e valide login, retorno de e-mail,
+baralhos e entrada em partidas no domínio publicado.
 
 **Estado em 04/12/2026:** calendário, hooks Auth, estatísticas e limite de contas
 aplicados no Supabase autorizado e testes reais A/B concluídos. A publicação foi
@@ -122,10 +132,32 @@ npm.cmd run build:test
 npm.cmd run build:prod
 ```
 
-Os builds do cliente agora regeneram automaticamente as miniaturas em `client/public/publicadas` antes do `vite build`.
+### Padrão para incluir ou substituir ilustrações de cartas
+
+Toda arte nova ou substituída deve usar o formato **63 × 88 mm incluindo as bordas pretas**.
+Coloque o original na pasta da categoria em `client/public`, nunca diretamente em
+`publicadas`. Para uma nova coleção, use uma subpasta de `coleções`.
+Em desenvolvimento, execute `npm.cmd run assets:thumbs` em `client` após a troca
+e confira a moldura e os créditos na prévia. Não recorte o original manualmente.
+
+Os builds do cliente regeneram automaticamente as artes de exibição e miniaturas em `client/public/publicadas` antes do `vite build`.
 Isso evita que a grade do deckbuilder e de decks salvos fique com thumbs antigas quando a arte original muda mantendo o mesmo nome.
 Para atualizar somente as miniaturas dos equipamentos, execute `npm.cmd run assets:thumbs -- --folders equip` na pasta `client`.
 Para as artes dos aliados, execute `npm.cmd run assets:thumbs -- --folders allies`.
+O gerador também salva artes de exibição em PNG em `client/public/publicadas`,
+recortando somente as margens pretas externas das cartas e preservando os créditos
+do ilustrador. A carta inteira, incluindo a borda preta, tem proporção **63:88**.
+A arte é centralizada sem distorção, com margem mínima equivalente a 1 mm
+por lado e miniaturas padrão de 378 × 528 px.
+
+**Exceção — Full Art:** use `full-art` no nome do arquivo (ex.: `ranza-full-art.png`)
+ou da pasta. O gerador remove a sangria preta externa e preenche o formato 63:88
+sem adicionar bordas. Se a proporção da arte for diferente, o recorte central
+pode atingir as extremidades; confira os créditos e os textos antes de publicar.
+
+Os PNGs originais não são modificados. As miniaturas usam o mesmo
+recorte, e o jogo exibe essas cartas sem cortar suas laterais com `object-fit: cover`.
+Jogo, baralhos, lobbies e galeria usam as versões recortadas.
 Ao substituir artes mantendo os nomes, atualize também `ASSET_CACHE_VERSION` no jogo (`client/src/pages/game.ts` e `game.js`)
 e em `client/public/ui/deckShared.js`, junto da versão desse script em `deckbuilder.html` e `decks_salvos.html` e de `cartas.js` nas páginas do jogo e lobbies, para invalidar o cache do navegador.
 
@@ -155,6 +187,10 @@ não ativam sua compra de carta, mesmo ao derrotar um inimigo exaurido.
 A compra continua limitada a uma vez por turno e exige enviar o aliado derrotado
 ao cemitério; fichas que desaparecem não a ativam. A IA usa o mesmo limite.
 A arte e sua miniatura acompanham essa revisão; baralhos salvos mantêm seus IDs.
+O novo frame do Ranza usa o mesmo caminho de imagem, sem o sufixo "(2)",
+com miniatura regenerada e cache atualizado no jogo, nos lobbies e nos baralhos.
+A troca é visual: o texto impresso menciona derrotar um personagem e tirá-lo do
+campo, mas a compra no simulador continua exigindo enviar um aliado ao cemitério.
 
 Validação: `npm.cmd --prefix server run build`, seguida de
 `npm.cmd --prefix client run smoke:ranza-combat` e

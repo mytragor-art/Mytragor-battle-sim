@@ -11,16 +11,21 @@ export function resolveDeckAssetPath(path, fallback = "/publicadas/ui/layout-bac
     const assetPath = String(path || "").trim();
     if (!assetPath)
         return fallback;
-    if (/^(?:https?:|data:|\/)/i.test(assetPath))
+    if (/^(?:https?:|data:|file:|\/\/)/i.test(assetPath))
         return assetPath;
-    return `/${assetPath.replace(/^(?:\.\.\/|\.\/)+/, "")}`;
+    const normalized = `/${assetPath.replace(/^(?:\.\.\/|\.\/)+/, "").replace(/^\/+/, "")}`;
+    if (/^\/(?:allies|spell|equip|envs|chosens|fragments|trick|coleções)\/.+\.(?:png|jpe?g|webp|avif)(?:[?#].*)?$/i.test(normalized)) {
+        const [base, hash] = normalized.replace(/\.(?:png|jpe?g|webp|avif)(?=[?#]|$)/i, ".png").split("#", 2);
+        return `/publicadas${base}${base.includes("?") ? "&" : "?"}v=2026-12-22-frame-63x88${hash === undefined ? "" : `#${hash}`}`;
+    }
+    return normalized;
 }
 export function resolveLeaderArtwork(deck) {
     if (deck.leaderImg && !/(^|\/)layout-(valbrak|katsuvingador|leafaefloresta|ademais)\.ai\.png(?:[?#].*)?$/i.test(deck.leaderImg))
         return resolveDeckAssetPath(deck.leaderImg);
     const leaderKey = `${deck.leaderKey || ""} ${deck.leaderName || ""} ${deck.leaderImg || ""}`.toLowerCase();
     const artwork = Object.entries(LEADER_ART_BY_KEY).find(([key]) => leaderKey.includes(key))?.[1];
-    return artwork || "/publicadas/ui/layout-background.ai.thumb.webp";
+    return resolveDeckAssetPath(artwork);
 }
 function normalizeCards(cards) {
     if (!Array.isArray(cards))

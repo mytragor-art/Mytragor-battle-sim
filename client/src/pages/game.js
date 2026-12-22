@@ -48,7 +48,7 @@ const previousHandCards = {
 const cardDefs = window.CARD_DEFS ?? [];
 const cardLookup = new Map();
 const CARD_BACK_ASSET = "ui/layout-background.ai.png";
-const ASSET_CACHE_VERSION = "2026-12-21-layout-2";
+const ASSET_CACHE_VERSION = "2026-12-22-frame-63x88";
 const MULLIGAN_TIMEOUT_MS = 40000;
 const MATCH_RECONNECT_MAX_ATTEMPTS = 15;
 const MOBILE_PREVIEW_FAB_POSITION_KEY = "mytragor_mobile_preview_fab_position";
@@ -1182,8 +1182,12 @@ function asAssetPath(path) {
     if (/^(https?:|data:|file:|\/\/)/i.test(path))
         return path;
     const appendVersion = (value) => {
-        const separator = value.includes("?") ? "&" : "?";
-        return `${value}${separator}v=${encodeURIComponent(ASSET_CACHE_VERSION)}`;
+        if (/^\/(?:allies|spell|equip|envs|chosens|fragments|trick|coleções)\/.+\.(?:png|jpe?g|webp|avif)(?:[?#].*)?$/i.test(value)) {
+            value = `/publicadas${value.replace(/\.(?:png|jpe?g|webp|avif)(?=[?#]|$)/i, ".png")}`;
+        }
+        const [base, hash] = value.split("#", 2);
+        const separator = base.includes("?") ? "&" : "?";
+        return `${base}${separator}v=${encodeURIComponent(ASSET_CACHE_VERSION)}${hash === undefined ? "" : `#${hash}`}`;
     };
     if (path.startsWith("/"))
         return appendVersion(path);
@@ -1208,6 +1212,8 @@ function asThumbnailAssetPath(path) {
     return asAssetPath(`/publicadas/${thumbnailPath}`);
 }
 function setThumbnailSource(image, path) {
+    image.dataset.cardArtwork = String(!/^(https?:|data:|file:|\/\/)/i.test(path)
+        && /(?:^|\/)(?:allies|spell|equip|envs|chosens|fragments|trick|coleções)\//i.test(path));
     const originalSource = asAssetPath(path);
     const thumbnailSource = asThumbnailAssetPath(path);
     const currentSource = image.getAttribute("src");

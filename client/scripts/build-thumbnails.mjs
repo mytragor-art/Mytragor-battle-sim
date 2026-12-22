@@ -4,6 +4,7 @@ import sharp from "sharp";
 
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".avif"]);
 const DEFAULT_FOLDERS = ["allies", "spell", "equip", "envs", "chosens", "fragments", "trick", "tokens", "ui", "win_lose", "coleções"];
+const CARD_ART_FOLDERS = new Set(["allies", "spell", "equip", "envs", "chosens", "fragments", "trick", "coleções"]);
 
 function parseArgs(argv) {
 	const options = {
@@ -138,10 +139,44 @@ async function main() {
 			originalBytes += sourceStat.size;
 
 			try {
-				await sharp(file)
+				let thumbnailSource = file;
+				let { width, height } = options;
+				if (CARD_ART_FOLDERS.has(relativePath.split(path.sep)[0])) {
+					const displayFile = path.join(outputRoot, parsed.dir, `${parsed.name}.png`);
+					const tempDisplayFile = path.join(outputRoot, parsed.dir, `${parsed.name}.display.tmp-${process.pid}.png`);
+					// Trim only the outside black padding, including all non-black credit pixels.
+					const trimmed = await sharp(file)
+						.trim({ background: "#000000", threshold: 12, lineArt: true })
+						.png()
+						.toBuffer({ resolveWithObject: true });
+					// Integer pixels per millimetre keep the outer frame exactly 63:88.
+					const scale = Math.max(1, Math.round(Math.max(trimmed.info.width / 63, trimmed.info.height / 88)));
+					const thumbScale = Math.floor(Math.min(width / 63, height / 88));
+					if (!thumbScale) throw new Error("Miniaturas de cartas exigem no mínimo 63 × 88 px.");
+					width = 63 * thumbScale;
+					height = 88 * thumbScale;
+					const fullArt = /(?:^|[^a-z0-9])full[ _-]?art(?:[^a-z0-9]|$)/i.test(relativePath);
+					const artwork = sharp(trimmed.data);
+					if (fullArt) {
+						artwork.resize(63 * scale, 88 * scale, { fit: "cover" });
+					} else {
+						artwork.resize(61 * scale, 86 * scale, { fit: "contain", background: "#000000" })
+							.extend({ top: scale, bottom: scale, left: scale, right: scale, background: "#000000" });
+					}
+					const displayBuffer = await artwork.png().toBuffer();
+					try {
+						await fs.writeFile(tempDisplayFile, displayBuffer);
+						await replaceFile(tempDisplayFile, displayFile);
+					} finally {
+						await fs.rm(tempDisplayFile, { force: true });
+					}
+					thumbnailSource = displayBuffer;
+				}
+
+				await sharp(thumbnailSource)
 					.resize({
-						width: options.width,
-						height: options.height,
+						width,
+						height,
 						fit: "inside",
 						withoutEnlargement: true,
 					})

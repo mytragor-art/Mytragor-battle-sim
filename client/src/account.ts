@@ -46,11 +46,14 @@ const root = document.getElementById("account-root");
 if (!root && (location.pathname === "/" || location.pathname === "/index.html")) {
 	const link = document.createElement("a");
 	link.href = "/account.html";
-	link.textContent = "Conta / Entrar";
+	link.textContent = "Verificando contas…";
 	link.style.cssText = "position:fixed;top:8px;right:12px;z-index:5000;background:#171c29;color:#f5c96a;padding:8px 12px;border:1px solid #82704b;border-radius:6px;font:14px sans-serif";
 	document.body.appendChild(link);
 	const updateLink = () => {
-		link.textContent = accountStore.userId ? "Minha conta" : accountsRelease.state?.enabled ? "Conta / Entrar" : "Contas: em breve";
+		if (accountStore.userId) link.textContent = "Minha conta";
+		else if (!supabase) link.textContent = "Modo visitante";
+		else if (!accountsRelease.state) link.textContent = "Contas indisponíveis";
+		else link.textContent = accountsRelease.state.enabled ? "Conta / Entrar" : "Contas: em breve";
 		link.title = releaseMessage();
 	};
 	window.addEventListener("mytragor:account-change", updateLink);
@@ -297,22 +300,22 @@ if (!root && (location.pathname === "/" || location.pathname === "/index.html"))
 		await accountReady;
 		const user = accountStore.userId;
 		const enabled = accountsRelease.state?.enabled === true;
-		element("release-status").textContent = releaseMessage();
-		element("early-access").hidden = enabled || earlyAccessRequested;
+		element("release-status").textContent = enabled ? releaseMessage() : "";
+		element("early-access").hidden = !accountsRelease.state || enabled || earlyAccessRequested;
 		element("release-logout").hidden = enabled || !hasAccountSession();
 		closeInventory();
 		profileOwner = null;
 		inventoryItems = [];
 		element<HTMLButtonElement>("inventory-avatar-open").disabled = true;
 		element<HTMLFieldSetElement>("profile-fields").disabled = true;
-		element("auth-form").hidden = Boolean(user) || (!enabled && !earlyAccessRequested);
+		element("auth-form").hidden = !accountsRelease.state || Boolean(user) || (!enabled && !earlyAccessRequested);
 		for (const action of ["signup", "reset", "resend"]) {
 			const button = root?.querySelector<HTMLButtonElement>(`button[value="${action}"]`);
 			if (button) button.hidden = !accountsRelease.state?.public_enabled;
 		}
 		element("signed-in").hidden = !user;
 		element("password-form").hidden = !user || !recoveringPassword;
-		if (!supabase) { show("Contas ainda nao configuradas. O modo visitante continua disponivel."); return; }
+		if (!supabase) { show(releaseMessage()); return; }
 		if (!user) { show(enabled ? "Entre na sua conta ou crie uma para jogar solo ou multiplayer. Consultas e partidas como espectador continuam livres." : releaseMessage()); return; }
 		const { data, error } = await supabase.auth.getSession();
 		if (error) throw error;
@@ -345,7 +348,6 @@ if (!root && (location.pathname === "/" || location.pathname === "/index.html"))
 	});
 	window.addEventListener("mytragor:release-change", () => {
 		closeInventory();
-		element("release-status").textContent = releaseMessage();
 		if (busy) releaseRenderPending = true;
 		else void render().catch(error => show(errorMessage(error)));
 	});
@@ -375,7 +377,6 @@ if (!root && (location.pathname === "/" || location.pathname === "/index.html"))
 			if (action === "login") {
 				const { error } = await supabase.auth.signInWithPassword({ email, password });
 				if (error) throw error;
-				await accountsRelease.refresh();
 				await accountsRelease.require();
 				show("Login confirmado. Abrindo o simulador...");
 				location.assign("/index.html");

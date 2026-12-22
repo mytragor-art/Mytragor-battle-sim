@@ -24,6 +24,7 @@ import { SpectatorRoom } from "./rooms/SpectatorRoom";
 import { recordClientDiagnostic } from "./utils/clientDiagnostics";
 import { statistics } from "./utils/matchStatistics";
 import { publicUsageRouter } from "./utils/publicUsageStats";
+import { supabaseConfig } from "./features";
 
 dotenv.config();
 
@@ -41,6 +42,7 @@ function parseCorsOrigins(rawValue: string | undefined) {
 }
 
 async function main() {
+	if (process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV === "production") supabaseConfig();
 	await statistics.initialize();
 	const app = express();
 	app.use(cors({ origin: parseCorsOrigins(process.env.CORS_ORIGIN) }));
