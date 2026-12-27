@@ -45,6 +45,9 @@ export default defineConfig(({ mode, command }) => {
 		}
 	}],
 	root: ".",
+	resolve: {
+		extensions: [".mts", ".ts", ".mjs", ".js", ".tsx", ".jsx", ".json"]
+	},
 	server: {
 		host: true,
 		port: 5173,

@@ -90,6 +90,7 @@ export function bindMatchHandlers(room: Colyseus.Room, handlers: MatchHandlers) 
 	room.onMessage("phase_changed", (msg: any) => handlers.onLog?.("PHASE_CHANGED", msg));
 	room.onMessage("turn_start", (msg: any) => handlers.onLog?.("TURN_START", msg));
 	room.onMessage("mulligan_resolved", (msg: any) => handlers.onLog?.("MULLIGAN_RESOLVED", msg));
+	room.onMessage("deck_action", (msg: any) => handlers.onLog?.("DECK_ACTION", msg));
 	room.onMessage("attack_resolved", (msg: any) => {
 		handlers.presentation?.event("attack_resolved", msg);
 		handlers.onLog?.("ATTACK_RESOLVED", msg);

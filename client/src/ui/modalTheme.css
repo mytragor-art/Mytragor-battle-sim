@@ -175,6 +175,357 @@
 .modal .reconnectText, .modal .initiativeIntro, .modal .logModalSubhead { color: var(--dialog-muted); }
 .modal .initiativeRoll { color: #f4f2ed; }
 .modal .initiativeRoll > span { color: #e2c488; }
+
+#initiativeModal[data-table-3d="ready"] {
+	background: radial-gradient(ellipse 74% 68% at 50% 48%, rgba(4, 7, 14, 0.04) 0%, rgba(4, 7, 14, 0.28) 64%, rgba(3, 5, 10, 0.64) 100%);
+	backdrop-filter: none;
+	padding: 16px;
+	overflow: hidden;
+}
+
+.initiativeTableCanvas {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+	z-index: 1;
+	pointer-events: none;
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeBox {
+	position: relative;
+	z-index: 2;
+	width: min(860px, calc(100vw - 24px));
+	height: min(86dvh, 720px);
+	max-height: min(86dvh, 720px);
+	display: grid;
+	grid-template-rows: auto auto auto 1fr auto;
+	align-items: center;
+	justify-items: center;
+	padding: 6px 0;
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	overflow: visible;
+	pointer-events: none;
+	transform: translateX(var(--board-center-offset-x, 0px));
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeEyebrow {
+	padding: 3px 12px;
+	border-radius: 999px;
+	border: 1px solid rgba(226, 196, 136, 0.44);
+	background: rgba(11, 15, 24, 0.86);
+	font-size: 11px;
+	letter-spacing: 0.16em;
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeTitle {
+	margin: 6px 0 2px;
+	font-size: clamp(22px, 2.5vw, 28px);
+	text-shadow: 0 3px 14px rgba(0, 0, 0, 0.9), 0 1px 2px rgba(0, 0, 0, 0.95);
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeIntro {
+	margin: 4px auto 0;
+	padding: 6px 18px;
+	max-width: min(520px, calc(100vw - 32px));
+	border-radius: 999px;
+	border: 1px solid rgba(226, 196, 136, 0.26);
+	background: rgba(11, 15, 24, 0.84);
+	color: #efe8d8;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.46);
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeRolls {
+	width: 100%;
+	align-self: end;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	margin: 0 0 14px;
+	padding: 0 clamp(8px, 8vw, 96px);
+	box-sizing: border-box;
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeVersus {
+	display: none;
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeDie {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeRoll {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	padding: 7px 16px;
+	border-radius: 999px;
+	border: 1px solid rgba(226, 196, 136, 0.34);
+	background: rgba(11, 15, 24, 0.88);
+	box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 244, 214, 0.08);
+	backdrop-filter: blur(6px);
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeRoll strong {
+	font-size: 13px;
+	letter-spacing: 0.03em;
+	color: #dfd9cc;
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeRoll > span {
+	min-width: 28px;
+	min-height: 0;
+	font: 700 22px/1 "Cinzel", Georgia, serif;
+	color: #f4dfb0;
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeRoll > span.is-winner {
+	color: #fde68a;
+	text-shadow: 0 0 12px rgba(250, 204, 21, 0.52);
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeRoll > span.is-loser {
+	color: #9aa3b2;
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeActions {
+	pointer-events: auto;
+	min-height: 48px;
+	padding: 2px 0;
+}
+
+#initiativeModal[data-table-3d="ready"] .initiativeActions .btn {
+	min-width: 154px;
+	border-radius: 999px;
+	padding: 10px 22px;
+	box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+}
+
+@media (max-width: 560px) {
+	#initiativeModal[data-table-3d="ready"] .initiativeRolls {
+		padding: 0 4px;
+	}
+	#initiativeModal[data-table-3d="ready"] .initiativeRoll {
+		padding: 6px 12px;
+		gap: 7px;
+	}
+	#initiativeModal[data-table-3d="ready"] .initiativeRoll > span {
+		font-size: 18px;
+	}
+}
+
+/* ===========================
+   TRANSPARENT TABLETOP MULLIGAN (FANNED HAND)
+   =========================== */
+
+#mulliganModal {
+	background: radial-gradient(ellipse 76% 70% at 50% 48%, rgba(4, 7, 14, 0.08) 0%, rgba(4, 7, 14, 0.36) 64%, rgba(3, 5, 10, 0.72) 100%);
+	backdrop-filter: none;
+	padding: 14px;
+	overflow: hidden;
+}
+
+body:has(#mulliganModal[style*="flex"]) #youHandDock {
+	opacity: 0 !important;
+	pointer-events: none !important;
+}
+
+#mulliganModal.is-resolving-mulligan {
+	pointer-events: none !important;
+	background: radial-gradient(ellipse 78% 72% at 50% 48%, rgba(4, 7, 14, 0.02) 0%, rgba(4, 7, 14, 0.22) 68%, rgba(3, 5, 10, 0.5) 100%);
+	transition: background 240ms ease;
+}
+
+#mulliganModal.is-resolving-mulligan .mulliganBox > div:first-child,
+#mulliganModal.is-resolving-mulligan .mulliganOrder,
+#mulliganModal.is-resolving-mulligan .mulliganActions {
+	opacity: 0 !important;
+	pointer-events: none !important;
+	transition: opacity 160ms ease;
+}
+
+#mulliganModal.is-resolving-mulligan #mulliganGrid {
+	pointer-events: none !important;
+}
+
+#mulliganModal .mulliganBox {
+	position: relative;
+	width: min(880px, calc(100vw - 24px));
+	height: min(88dvh, 740px);
+	max-height: min(88dvh, 740px);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: space-between;
+	padding: 6px 0;
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	overflow: visible;
+	pointer-events: none;
+	transform: translateX(var(--board-center-offset-x, 0px));
+}
+
+#mulliganModal .mulliganBox > div:first-child {
+	pointer-events: auto;
+	width: min(680px, 100%);
+	margin-bottom: 0 !important;
+	padding: 12px 18px;
+	border-radius: 14px;
+	border: 1px solid rgba(226, 196, 136, 0.36);
+	background: linear-gradient(180deg, rgba(16, 20, 32, 0.9), rgba(9, 12, 20, 0.94));
+	box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 244, 214, 0.1);
+	backdrop-filter: blur(8px);
+}
+
+#mulliganModal .mulliganOrder {
+	pointer-events: auto;
+	width: min(680px, 100%);
+	margin: 8px 0 0;
+	padding: 10px 16px;
+	border-radius: 12px;
+	background: linear-gradient(110deg, rgba(48, 39, 25, 0.88), rgba(15, 20, 32, 0.9));
+	box-shadow: 0 10px 26px rgba(0, 0, 0, 0.46);
+	backdrop-filter: blur(6px);
+}
+
+#mulliganModal .mulliganOrder[data-order="even"] {
+	background: linear-gradient(110deg, rgba(22, 45, 57, 0.88), rgba(15, 20, 32, 0.9));
+}
+
+#mulliganModal #mulliganGrid {
+	pointer-events: auto;
+	margin-top: auto;
+	width: 100%;
+	display: flex;
+	flex-wrap: nowrap;
+	justify-content: center;
+	align-items: flex-end;
+	gap: 0;
+	padding: 44px 20px 26px;
+	background: transparent;
+	border: 0;
+	overflow: visible;
+}
+
+#mulliganModal #mulliganGrid > .card.handCard {
+	position: relative;
+	flex: 0 0 auto;
+	width: clamp(106px, 13vw, 148px) !important;
+	height: auto !important;
+	aspect-ratio: 63 / 88;
+	margin: 0 !important;
+	border-radius: 12px;
+	overflow: visible !important;
+	z-index: var(--mulligan-order, 1);
+	transform-origin: center 118%;
+	transform: translateY(var(--mulligan-arc, 0px)) rotate(var(--mulligan-angle, 0deg));
+	box-shadow:
+		-6px 14px 28px rgba(0, 0, 0, 0.62),
+		0 0 0 1px rgba(255, 248, 228, 0.2);
+	transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, filter 180ms ease;
+}
+
+#mulliganModal #mulliganGrid > .card.handCard > .slotCardImg,
+#mulliganModal #mulliganGrid > .card.handCard > .slotCardFallback {
+	border-radius: inherit;
+}
+
+#mulliganModal #mulliganGrid > .card.handCard + .card.handCard {
+	margin-left: clamp(-26px, -1.7vw, -14px) !important;
+}
+
+#mulliganModal #mulliganGrid > .card.handCard .costTag {
+	display: none !important;
+}
+
+#mulliganModal #mulliganGrid > .card.handCard:hover,
+#mulliganModal #mulliganGrid > .card.handCard:focus-visible {
+	transform: translateY(-22px) rotate(0deg) scale(1.08);
+	z-index: 40;
+	box-shadow:
+		0 22px 42px rgba(0, 0, 0, 0.72),
+		0 0 0 1.5px rgba(242, 212, 144, 0.78);
+}
+
+#mulliganModal #mulliganGrid > .card.handCard.is-selected {
+	transform: translateY(calc(var(--mulligan-arc, 0px) - 24px)) rotate(calc(var(--mulligan-angle, 0deg) * 0.45));
+	z-index: calc(var(--mulligan-order, 1) + 12);
+	border-color: rgba(250, 204, 21, 0.95);
+	box-shadow:
+		0 20px 36px rgba(0, 0, 0, 0.68),
+		0 0 0 2px rgba(250, 204, 21, 0.92),
+		0 0 22px rgba(250, 204, 21, 0.32);
+}
+
+#mulliganModal #mulliganGrid > .card.handCard.is-selected:hover,
+#mulliganModal #mulliganGrid > .card.handCard.is-selected:focus-visible {
+	transform: translateY(-32px) rotate(0deg) scale(1.09);
+	z-index: 45;
+}
+
+#mulliganModal #mulliganGrid > .card.handCard.is-selected::before {
+	content: "TROCAR";
+	position: absolute;
+	top: -12px;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 2px 9px;
+	border-radius: 999px;
+	border: 1px solid rgba(255, 244, 196, 0.85);
+	background: linear-gradient(180deg, #ebd08c, #c59136);
+	color: #1c1304;
+	font: 800 9px/1.2 "Cinzel", Georgia, serif;
+	letter-spacing: 0.1em;
+	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+	z-index: 10;
+	pointer-events: none;
+}
+
+#mulliganModal .mulliganActions {
+	pointer-events: auto;
+	width: 100%;
+	justify-content: center;
+	margin-top: 6px;
+}
+
+#mulliganModal #mulliganConfirmButton {
+	min-width: 196px;
+	border-radius: 999px;
+	padding: 11px 28px;
+	font-size: 15px;
+	box-shadow: 0 12px 30px rgba(0, 0, 0, 0.56);
+}
+
+@media (max-width: 640px) {
+	#mulliganModal .mulliganBox {
+		height: min(92dvh, 720px);
+		max-height: min(92dvh, 720px);
+	}
+	#mulliganModal .mulliganBox > div:first-child {
+		padding: 10px 12px;
+	}
+	#mulliganModal #mulliganGrid {
+		padding: 34px 8px 18px;
+	}
+	#mulliganModal #mulliganGrid > .card.handCard {
+		width: clamp(74px, 19.5vw, 102px) !important;
+	}
+	#mulliganModal #mulliganGrid > .card.handCard + .card.handCard {
+		margin-left: -16px !important;
+	}
+}
 .reconnectModal[data-state="success"] .reconnectAttempt { color: #a4d5b3; }
 .reconnectModal[data-state="failed"] .reconnectAttempt { color: #efb0b3; }
 .reconnectModal[data-state="success"] .reconnectSpinner { border-color: #82b994; }

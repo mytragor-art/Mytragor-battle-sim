@@ -65,7 +65,7 @@ const BOT_ACTION_DELAY_MS = 3_500;
 const BOT_PHASE_DELAY_MS = 1_500;
 const INITIATIVE_TIMEOUT_MS = 40_000;
 const BOT_INITIATIVE_ROLL_DELAY_MS = 700;
-const INITIATIVE_TIE_DELAY_MS = 1_300;
+const INITIATIVE_TIE_DELAY_MS = 2_550;
 
 export class SoloMatchRoom extends Room<MatchState> {
 	maxClients = 1;
@@ -167,6 +167,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 		this.clearInitiativeTimers();
 		this.resetInitiativeRound();
 		this.state.initiativeDeadlineAt = Date.now() + INITIATIVE_TIMEOUT_MS;
+		this.publishSpectatorState();
 		this.botInitiativeTimer = setTimeout(() => {
 			this.botInitiativeTimer = null;
 			if (this.state.phase !== "INITIATIVE" || this.state.initiativeStatus !== "ROLLING" || this.state.p2InitiativeRoll) return;
@@ -185,11 +186,15 @@ export class SoloMatchRoom extends Room<MatchState> {
 	private resolveInitiativeRoll() {
 		const p1Roll = this.state.p1InitiativeRoll;
 		const p2Roll = this.state.p2InitiativeRoll;
-		if (!p1Roll || !p2Roll) return;
+		if (!p1Roll || !p2Roll) {
+			this.publishSpectatorState();
+			return;
+		}
 		this.clearInitiativeTimers(true);
 		if (p1Roll === p2Roll) {
 			this.state.initiativeStatus = "TIE";
 			this.broadcastMatchEvent("initiative_tie", { roll: p1Roll });
+			this.publishSpectatorState();
 			this.initiativeTieTimeout = setTimeout(() => {
 				this.initiativeTieTimeout = null;
 				this.startInitiative();
@@ -201,6 +206,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 		this.broadcastMatchEvent("initiative_result", { p1Roll, p2Roll, winnerSlot });
 		if (winnerSlot === "p2") {
 			this.state.initiativeStatus = "RESOLVED";
+			this.publishSpectatorState();
 			this.initiativeTieTimeout = setTimeout(() => {
 				this.initiativeTieTimeout = null;
 				this.startOpeningHand("p2");
@@ -209,6 +215,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 		}
 		this.state.initiativeStatus = "CHOOSING";
 		this.state.initiativeDeadlineAt = Date.now() + INITIATIVE_TIMEOUT_MS;
+		this.publishSpectatorState();
 		this.initiativeTimeout = setTimeout(() => {
 			this.initiativeTimeout = null;
 			if (this.state.phase === "INITIATIVE" && this.state.initiativeStatus === "CHOOSING") this.startOpeningHand("p1");
@@ -1444,7 +1451,7 @@ export class SoloMatchRoom extends Room<MatchState> {
 			nextPhase(this.state, (name, payload) => this.broadcastMatchEvent(name, payload), this.askChoice);
 		}
 		this.refreshInactivityTimer();
-		this.queueBotTurn();
+		this.queueBotTurn(2_600);
 	}
 
 	private chooseBotOption(payload: ChoicePayload): string | null {
@@ -1949,6 +1956,14 @@ export class SoloMatchRoom extends Room<MatchState> {
 		};
 		this.state.phase = "INITIATIVE";
 		this.state.game.phase = "INITIATIVE";
+		this.state.game.p1.leaderId = String(options?.p1?.leaderId || "");
+		this.state.game.p2.leaderId = String(this.matchOptions.p2?.leaderId || "");
+		this.state.game.p1.sleeveId = String(options?.p1?.accessories?.sleeve || options?.p1?.sleeveId || "");
+		this.state.game.p2.sleeveId = String(this.matchOptions.p2?.accessories?.sleeve || this.matchOptions.p2?.sleeveId || "");
+		this.state.game.p1.playmatId = String(options?.p1?.accessories?.playmat || options?.p1?.playmatId || "");
+		this.state.game.p2.playmatId = String(this.matchOptions.p2?.accessories?.playmat || this.matchOptions.p2?.playmatId || "");
+		this.state.game.p1.hp = Math.max(1, Number(findCardDef(this.state.game.p1.leaderId)?.hp || 30));
+		this.state.game.p2.hp = Math.max(1, Number(findCardDef(this.state.game.p2.leaderId)?.hp || 30));
 		this.reservedSeat = options?.seatReservation ? {
 			joinToken: String(options.seatReservation.joinToken || ""),
 			lobbySessionId: String(options.seatReservation.lobbySessionId || ""),

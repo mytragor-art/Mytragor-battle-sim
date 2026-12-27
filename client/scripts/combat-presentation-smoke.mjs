@@ -142,7 +142,7 @@ for (const extension of ['ts', 'js']) {
         const payload = { attackId: 'test', attackerSlot: 'p1', attackerPos, attackerName: 'Atacante',
           targetSlot: 'p2', target, targetPos: target === 'leader' ? -1 : 0, targetName: 'Alvo' };
         const notice = clock.body.children.find(child => child.id === 'combatNotice');
-        const path = clock.body.children.find(child => child.id === 'combatAttackSvg').children[1];
+        const path = clock.body.children.find(child => child.id === 'combatAttackSvg').children.find(child => child.classList?.contains('combatAttackPath'));
         presentation.event('attack_declared', payload);
         assert.equal(notice.hidden, false);
         assert.ok(clock.slots.get(`p1:${attackerPos}`).classList.contains('combatDeclaredAttacker'));

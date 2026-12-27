@@ -35,7 +35,7 @@ type ReservedSeat = {
 
 const MULLIGAN_TIMEOUT_MS = 40_000;
 const INITIATIVE_TIMEOUT_MS = 40_000;
-const INITIATIVE_TIE_DELAY_MS = 1_300;
+const INITIATIVE_TIE_DELAY_MS = 2_550;
 const INACTIVITY_TIMEOUT_MS = 10 * 60_000;
 const RECONNECTION_GRACE_SECONDS = 60;
 
@@ -134,6 +134,7 @@ export class MatchRoom extends Room<MatchState> {
 		this.clearInitiativeTimers();
 		this.resetInitiativeRound();
 		this.state.initiativeDeadlineAt = Date.now() + INITIATIVE_TIMEOUT_MS;
+		this.publishSpectatorState();
 		this.initiativeTimeout = setTimeout(() => {
 			this.initiativeTimeout = null;
 			if (this.state.phase !== "INITIATIVE" || this.state.initiativeStatus !== "ROLLING") return;
@@ -146,11 +147,15 @@ export class MatchRoom extends Room<MatchState> {
 	private resolveInitiativeRoll() {
 		const p1Roll = this.state.p1InitiativeRoll;
 		const p2Roll = this.state.p2InitiativeRoll;
-		if (!p1Roll || !p2Roll) return;
+		if (!p1Roll || !p2Roll) {
+			this.publishSpectatorState();
+			return;
+		}
 		this.clearInitiativeTimers(true);
 		if (p1Roll === p2Roll) {
 			this.state.initiativeStatus = "TIE";
 			this.broadcastMatchEvent("initiative_tie", { roll: p1Roll });
+			this.publishSpectatorState();
 			this.initiativeTieTimeout = setTimeout(() => {
 				this.initiativeTieTimeout = null;
 				this.startInitiative();
@@ -162,6 +167,7 @@ export class MatchRoom extends Room<MatchState> {
 		this.state.initiativeStatus = "CHOOSING";
 		this.state.initiativeDeadlineAt = Date.now() + INITIATIVE_TIMEOUT_MS;
 		this.broadcastMatchEvent("initiative_result", { p1Roll, p2Roll, winnerSlot });
+		this.publishSpectatorState();
 		this.initiativeTimeout = setTimeout(() => {
 			this.initiativeTimeout = null;
 			if (this.state.phase === "INITIATIVE" && this.state.initiativeStatus === "CHOOSING") this.startOpeningHand(winnerSlot);
@@ -394,6 +400,14 @@ export class MatchRoom extends Room<MatchState> {
 			this.matchOptions = { p1: options?.p1, p2: options?.p2 };
 			this.state.phase = "INITIATIVE";
 			this.state.game.phase = "INITIATIVE";
+			this.state.game.p1.leaderId = String(options?.p1?.leaderId || "");
+			this.state.game.p2.leaderId = String(options?.p2?.leaderId || "");
+			this.state.game.p1.sleeveId = String(options?.p1?.accessories?.sleeve || options?.p1?.sleeveId || "");
+			this.state.game.p2.sleeveId = String(options?.p2?.accessories?.sleeve || options?.p2?.sleeveId || "");
+			this.state.game.p1.playmatId = String(options?.p1?.accessories?.playmat || options?.p1?.playmatId || "");
+			this.state.game.p2.playmatId = String(options?.p2?.accessories?.playmat || options?.p2?.playmatId || "");
+			this.state.game.p1.hp = Math.max(1, Number(findCardDef(this.state.game.p1.leaderId)?.hp || 30));
+			this.state.game.p2.hp = Math.max(1, Number(findCardDef(this.state.game.p2.leaderId)?.hp || 30));
 		const reservations = Array.isArray(options?.seatReservations) ? options.seatReservations : [];
 		const p1Reservation = reservations.find((reservation: any) => reservation?.slot === "p1");
 		const p2Reservation = reservations.find((reservation: any) => reservation?.slot === "p2");
@@ -416,6 +430,7 @@ export class MatchRoom extends Room<MatchState> {
 				avatarId: String(reservation?.avatarId || "")
 			});
 		}
+		this.publishSpectatorState();
 		this.onMessage("submit_mulligan", (client, msg: { indices?: number[] }) => this.safeRun("submit_mulligan", () => {
 			if (this.state.phase !== "IN_MATCH" || this.state.game.phase !== "MULLIGAN") return;
 			const slot = getSlotBySession(this.state, client.sessionId);

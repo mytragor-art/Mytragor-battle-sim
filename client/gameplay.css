@@ -11,7 +11,7 @@
   --ivory: #f3ead7;
   --hud-bg: rgba(9, 18, 37, 0.56);
   --hud-border: rgba(255, 255, 255, 0.14);
-  --arena-surface: rgba(7, 14, 30, 0.34);
+  --arena-surface: rgba(7, 14, 30, 0.16);
   --hud-chip-h: 30px;
   --hud-chip-px: 10px;
   --hud-chip-fs: 12px;
@@ -277,15 +277,31 @@
   --die-face-upper-right:#f59e0b;
   --die-face-lower-left:#92400e;
   --die-face-lower-right:#b45309;
+  --die-filiation-glow:rgba(217, 169, 78, 0.45);
   display:grid;
   place-items:center;
   position:relative;
-  width:86px;
-  height:86px;
+  width:108px;
+  height:108px;
   color:#fffbeb;
   font-size:22px;
   font-weight:900;
-  filter:drop-shadow(0 9px 12px rgba(0,0,0,.38));
+  filter:drop-shadow(0 10px 16px rgba(0,0,0,.48)) drop-shadow(0 0 12px var(--die-filiation-glow));
+  transition:transform .28s cubic-bezier(.22,1,.36,1), filter .28s ease, opacity .28s ease;
+}
+
+.initiativeDieCanvas{
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+}
+
+.initiativeDie[data-d20-3d="ready"] > svg,
+.initiativeDie[data-d20-3d="ready"] > .initiativeDieValue{
+  display:none;
 }
 
 .initiativeDie svg{
@@ -322,6 +338,10 @@
   animation:initiative-die-roll .78s cubic-bezier(.3,.72,.37,1) infinite;
 }
 
+.initiativeDie[data-d20-3d="ready"].is-rolling{
+  animation:none;
+}
+
 .initiativeDie.is-winner{
   --die-face-top:#86efac;
   --die-face-upper-left:#15803d;
@@ -332,6 +352,11 @@
   filter:drop-shadow(0 9px 12px rgba(22,101,52,.52));
 }
 
+.initiativeDie[data-d20-3d="ready"].is-winner{
+  transform:scale(1.06);
+  filter:drop-shadow(0 12px 18px rgba(0,0,0,.56)) drop-shadow(0 0 20px var(--die-filiation-glow));
+}
+
 .initiativeDie.is-loser{
   --die-face-top:#cbd5e1;
   --die-face-upper-left:#64748b;
@@ -340,6 +365,12 @@
   --die-face-lower-right:#475569;
   color:#e2e8f0;
   filter:drop-shadow(0 9px 12px rgba(15,23,42,.45));
+}
+
+.initiativeDie[data-d20-3d="ready"].is-loser{
+  transform:scale(.95);
+  opacity:.84;
+  filter:drop-shadow(0 8px 14px rgba(0,0,0,.48));
 }
 
 .initiativeRoll span.is-winner{
@@ -382,7 +413,7 @@
 @media (max-width:520px){
   .initiativeBox{ padding:20px 14px; }
   .initiativeRolls{ gap:10px; }
-  .initiativeDie{ width:68px; height:68px; font-size:18px; }
+  .initiativeDie{ width:84px; height:84px; font-size:18px; }
 }
 
 .mulliganIntro{
@@ -1071,7 +1102,7 @@ html,body{height:100%;font-family:-apple-system,system-ui,'Segoe UI',Roboto,'Hel
   background:
     radial-gradient(900px 420px at 15% 15%, rgba(59,130,246,.08), rgba(0,0,0,0) 55%),
     radial-gradient(900px 420px at 85% 85%, rgba(168,85,247,.06), rgba(0,0,0,0) 55%),
-    linear-gradient(180deg, rgba(2,6,23,.42), rgba(2,6,23,.60)),
+    linear-gradient(180deg, rgba(2,6,23,.14), rgba(2,6,23,.28)),
     var(--arena-playmat);
   background-position: center, center, center, center;
   background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
@@ -1081,7 +1112,7 @@ html,body{height:100%;font-family:-apple-system,system-ui,'Segoe UI',Roboto,'Hel
   background:
     radial-gradient(900px 420px at 15% 15%, rgba(239,68,68,.08), rgba(0,0,0,0) 55%),
     radial-gradient(900px 420px at 85% 85%, rgba(245,158,11,.06), rgba(0,0,0,0) 55%),
-    linear-gradient(180deg, rgba(2,6,23,.42), rgba(2,6,23,.60)),
+    linear-gradient(180deg, rgba(2,6,23,.14), rgba(2,6,23,.28)),
     var(--arena-playmat);
   background-position: center, center, center, center;
   background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
@@ -1091,7 +1122,7 @@ html,body{height:100%;font-family:-apple-system,system-ui,'Segoe UI',Roboto,'Hel
   background:
     radial-gradient(900px 420px at 15% 15%, rgba(34,197,94,.08), rgba(0,0,0,0) 55%),
     radial-gradient(900px 420px at 85% 85%, rgba(250,204,21,.06), rgba(0,0,0,0) 55%),
-    linear-gradient(180deg, rgba(2,6,23,.42), rgba(2,6,23,.60)),
+    linear-gradient(180deg, rgba(2,6,23,.14), rgba(2,6,23,.28)),
     var(--arena-playmat);
   background-position: center, center, center, center;
   background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
@@ -1100,8 +1131,8 @@ html,body{height:100%;font-family:-apple-system,system-ui,'Segoe UI',Roboto,'Hel
 .arena.theme-sombria{
   background:
     radial-gradient(900px 420px at 15% 15%, rgba(99,102,241,.07), rgba(0,0,0,0) 55%),
-    radial-gradient(900px 420px at 85% 85%, rgba(15,23,42,.20), rgba(0,0,0,0) 60%),
-    linear-gradient(180deg, rgba(2,6,23,.44), rgba(2,6,23,.62)),
+    radial-gradient(900px 420px at 85% 85%, rgba(15,23,42,.16), rgba(0,0,0,0) 60%),
+    linear-gradient(180deg, rgba(2,6,23,.16), rgba(2,6,23,.30)),
     var(--arena-playmat);
   background-position: center, center, center, center;
   background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
@@ -1539,9 +1570,10 @@ img.slotCardImg[data-card-artwork="true"]{
   grid-template-columns:repeat(3, minmax(0, 1fr));
   align-items:stretch;
   gap:0;
-  background:rgba(5,10,22,0.80);
-  border:1px solid rgba(255,255,255,0.14);
+  background:linear-gradient(180deg, rgba(16,21,34,0.92), rgba(7,10,18,0.96));
+  border:1px solid rgba(224,191,121,0.34);
   border-radius:8px;
+  box-shadow:0 4px 10px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,244,214,0.12);
   overflow:hidden;
   z-index:5;
   pointer-events:none;
@@ -1549,7 +1581,7 @@ img.slotCardImg[data-card-artwork="true"]{
 
 .card.slotCard .allyStatTag{
   background:transparent;
-  border-right:1px solid rgba(255,255,255,0.12);
+  border-right:1px solid rgba(224,191,121,0.16);
   color:#e5e7eb;
   border-radius:0;
   padding:1px 2px;
@@ -1565,6 +1597,7 @@ img.slotCardImg[data-card-artwork="true"]{
   align-items:center;
   justify-content:center;
   min-height:22px;
+  text-shadow:0 1px 2px rgba(0,0,0,0.75);
 }
 
 .card.slotCard .allyStatTag:last-child{
@@ -1611,14 +1644,15 @@ img.slotCardImg[data-card-artwork="true"]{
   position:absolute;
   left:6px;
   top:6px;
-  background:rgba(15,23,42,.92);
-  border:1px solid rgba(255,255,255,0.18);
-  color:#f8fafc;
+  background:rgba(12,17,28,.94);
+  border:1px solid rgba(224,191,121,0.38);
+  color:#f5ebd8;
   border-radius:7px;
   padding:1px 6px;
   font-size:10px;
   font-weight:800;
   line-height:1.1;
+  box-shadow:0 2px 6px rgba(0,0,0,0.45);
   z-index:6;
   pointer-events:none;
 }
@@ -1628,12 +1662,13 @@ img.slotCardImg[data-card-artwork="true"]{
   right:4px;
   padding:2px 6px;
   border-radius:999px;
+  border:1px solid rgba(224,191,121,0.32);
   font-size:11px;
   font-weight:700;
   line-height:1;
   z-index:4;
   pointer-events:none;
-  box-shadow:0 1px 4px rgba(0,0,0,0.35);
+  box-shadow:0 2px 6px rgba(0,0,0,0.45);
 }
 
 /* Visual for tapped (deitado): rotate the whole slot card for clear feedback */

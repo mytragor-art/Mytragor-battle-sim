@@ -5,7 +5,16 @@ type PublicSlot = "p1" | "p2";
 const HIDDEN_HAND_CARD = "__spectator_hand_hidden__";
 const HIDDEN_DECK_CARD = "__spectator_deck_hidden__";
 
-export type SpectatorEventName = "card_played" | "revealed_hand_addition" | "phase_changed" | "turn_start" | "attack_declared" | "attack_redirected" | "attack_cancelled" | "attack_resolved" | "match_ended";
+export type SpectatorEventName = "card_played" | "revealed_hand_addition" | "phase_changed" | "turn_start" | "mulligan_resolved" | "deck_action" | "effect_log" | "attack_declared" | "attack_redirected" | "attack_cancelled" | "attack_resolved" | "match_ended";
+
+const PUBLIC_SPECTATOR_EFFECTS = new Set([
+	"valbrak_citizen_boost",
+	"ademais_spider_burst",
+	"leafae_vital_guard",
+	"katsu_warrior_burn",
+	"ranza_shadow_archer_draw",
+	"arcana_draw"
+]);
 
 export type SpectatorPlayerInfo = {
 	slot: PublicSlot;
@@ -17,6 +26,8 @@ export type SpectatorPlayerView = {
 	slot: PublicSlot;
 	deckId: string;
 	leaderId: string;
+	sleeveId: string;
+	playmatId: string;
 	deck: string[];
 	hand: string[];
 	field: string[];
@@ -51,6 +62,10 @@ export type SpectatorPlayerView = {
 
 export type SpectatorSnapshot = {
 	phase: string;
+	initiativeStatus: string;
+	p1InitiativeRoll: number;
+	p2InitiativeRoll: number;
+	initiativeWinnerSlot: string;
 	publicAttack: Pick<PublicAttackState, "active" | "attackId" | "attackerSlot" | "attackerPos" | "attackerName" | "targetSlot" | "target" | "targetPos" | "targetName" | "originalTargetName" | "redirected">;
 	serverSeq: number;
 	players: Record<PublicSlot, SpectatorPlayerInfo>;
@@ -133,6 +148,8 @@ function sanitizePlayer(player: any, slot: PublicSlot): SpectatorPlayerView {
 		slot,
 		deckId: String(player?.deckId || ""),
 		leaderId: String(player?.leaderId || ""),
+		sleeveId: String(player?.sleeveId || ""),
+		playmatId: String(player?.playmatId || ""),
 		deck: hiddenCards(toStringArray(player?.deck).length, HIDDEN_DECK_CARD),
 		hand: hiddenCards(toStringArray(player?.hand).length, HIDDEN_HAND_CARD),
 		field: toStringArray(player?.field),
@@ -169,6 +186,10 @@ function sanitizePlayer(player: any, slot: PublicSlot): SpectatorPlayerView {
 export function buildSpectatorSnapshot(state: MatchState): SpectatorSnapshot {
 	return {
 		phase: String(state.phase || "IN_MATCH"),
+		initiativeStatus: String(state.initiativeStatus || "WAITING"),
+		p1InitiativeRoll: Number(state.p1InitiativeRoll || 0),
+		p2InitiativeRoll: Number(state.p2InitiativeRoll || 0),
+		initiativeWinnerSlot: String(state.initiativeWinnerSlot || ""),
 		publicAttack: {
 			active: state.publicAttack.active,
 			attackId: state.publicAttack.attackId,
@@ -224,7 +245,11 @@ export function publishSpectatorSnapshot(matchRoomId: string, snapshot: Spectato
 }
 
 export function relaySpectatorEvent(matchRoomId: string, name: string, payload: any): void {
-	if (!["card_played", "revealed_hand_addition", "phase_changed", "turn_start", "attack_declared", "attack_redirected", "attack_cancelled", "attack_resolved", "match_ended"].includes(name)) return;
+	if (name === "effect_log") {
+		if (!PUBLIC_SPECTATOR_EFFECTS.has(String(payload?.effect || "").trim())) return;
+	} else if (!["card_played", "revealed_hand_addition", "phase_changed", "turn_start", "mulligan_resolved", "deck_action", "attack_declared", "attack_redirected", "attack_cancelled", "attack_resolved", "match_ended"].includes(name)) {
+		return;
+	}
 	const channel = ensureChannel(matchRoomId);
 	for (const listener of channel.listeners) listener.onEvent(name as SpectatorEventName, payload);
 }

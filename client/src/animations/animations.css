@@ -1,49 +1,82 @@
 @keyframes drawCard {
-  from { transform: translateY(-18px) scale(.92); opacity:0; }
-  to { transform: translateY(0) scale(1); opacity:1; }
+  0% { transform: translateY(-16px) scale(.94); opacity:0; filter:brightness(1.06); }
+  100% { transform: translateY(0) scale(1); opacity:1; filter:brightness(1); }
 }
-.anim-draw { animation: drawCard .22s ease-out; }
+.anim-draw { animation: drawCard .26s cubic-bezier(.22, 1, .36, 1); }
 
 @keyframes playCard {
-  0% { transform: scale(.85); opacity:0; }
-  70% { transform: scale(1.06); opacity:1; }
-  100% { transform: scale(1); }
+  0% { transform: translateY(-10px) scale(.9); opacity:0; }
+  65% { transform: translateY(-2px) scale(1.03); opacity:1; }
+  100% { transform: translateY(0) scale(1); opacity:1; }
 }
-.anim-play { animation: playCard .28s ease-out; }
+.anim-play { animation: playCard .30s cubic-bezier(.22, 1, .36, 1); }
 
 @keyframes damageShake {
-  0%,100% { transform: translateX(0); }
-  25% { transform: translateX(-5px); }
-  50% { transform: translateX(5px); }
-  75% { transform: translateX(-3px); }
+  0%,100% { transform: translateX(0); filter:brightness(1); }
+  18% { transform: translateX(-5px) rotate(-.6deg); filter:brightness(1.16) sepia(.28) saturate(1.45); }
+  40% { transform: translateX(5px) rotate(.5deg); filter:brightness(1.08) sepia(.18) saturate(1.2); }
+  62% { transform: translateX(-3px) rotate(-.3deg); filter:brightness(1); }
+  82% { transform: translateX(2px); }
 }
-.anim-damage { animation: damageShake .24s ease-in-out; }
+.anim-damage { animation: damageShake .30s cubic-bezier(.36, .07, .19, .97); }
 
 @keyframes deathFade {
-  from { transform: scale(1); opacity:1; filter:brightness(1); }
-  to { transform: scale(.75); opacity:0; filter:brightness(.4); }
+  0% { transform: scale(1) translateY(0); opacity:1; filter:brightness(1) saturate(1); }
+  100% { transform: scale(.82) translateY(8px); opacity:0; filter:brightness(.45) saturate(.35); }
 }
-.anim-death { animation: deathFade .35s ease-in forwards; }
+.anim-death { animation: deathFade .38s cubic-bezier(.4, 0, .2, 1) forwards; }
 
 @keyframes phasePulse {
-  0% { transform: scale(1); box-shadow:none; }
-  50% { transform: scale(1.05); box-shadow:0 0 18px rgba(255,220,90,.45); }
-  100% { transform: scale(1); box-shadow:none; }
+  0% { box-shadow:none; }
+  45% { box-shadow:0 0 14px rgba(224,191,121,.28), 0 0 0 1px rgba(245,222,168,.32); }
+  100% { box-shadow:none; }
 }
-.anim-phase { animation: phasePulse .35s ease-out; }
+.anim-phase { animation: phasePulse .38s cubic-bezier(.22, 1, .36, 1); }
 
 @keyframes chosenPowerBurst {
   0% { transform: scale(1); filter: brightness(1); }
-  35% { transform: scale(1.06); filter: brightness(1.2); }
+  35% { transform: scale(1.045); filter: brightness(1.16); }
   100% { transform: scale(1); filter: brightness(1); }
 }
-.anim-power { animation: chosenPowerBurst .34s ease-out; }
+.anim-power { animation: chosenPowerBurst .36s cubic-bezier(.22, 1, .36, 1); }
 
 @keyframes pileEntry {
-  0% { transform: translateY(-10px) scale(.94); opacity: .2; filter: brightness(1.18); }
+  0% { transform: translateY(-10px) scale(.95); opacity: .22; filter: brightness(1.12); }
   100% { transform: translateY(0) scale(1); opacity: 1; filter: brightness(1); }
 }
-.anim-pile-in { animation: pileEntry .28s ease-out; }
+.anim-pile-in { animation: pileEntry .28s cubic-bezier(.22, 1, .36, 1); }
+
+@keyframes deckTuckBottom {
+  0% { transform: translateY(0) rotate(0deg) scale(1); }
+  38% { transform: translateY(-14px) rotate(-3deg) scale(1.05); box-shadow: 0 18px 28px rgba(0, 0, 0, .65), 0 0 16px rgba(224, 191, 121, .42); }
+  72% { transform: translateY(-10px) rotate(-2deg) scale(1.03); }
+  100% { transform: translateY(0) rotate(0deg) scale(1); }
+}
+.anim-deck-tuck { animation: deckTuckBottom .46s cubic-bezier(.22, 1, .36, 1); z-index: 10015 !important; }
+
+@keyframes deckMicroBadgePop {
+  0% { opacity: 0; transform: translate(-50%, -60%) scale(.88); }
+  18% { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+  80% { opacity: 1; transform: translate(-50%, -108%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -128%) scale(.94); }
+}
+
+.deckActionMicroBadge {
+  position: fixed;
+  z-index: 10030;
+  pointer-events: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 196, 136, .62);
+  background: rgba(11, 15, 24, .94);
+  color: #f4dfb0;
+  font: 700 10px/1.2 "Cinzel", Georgia, serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .55);
+  animation: deckMicroBadgePop 840ms cubic-bezier(.22, 1, .36, 1) forwards;
+}
 
 .chosenReady{
   position:relative;
@@ -52,27 +85,27 @@
 .chosenReady::before{
   content:"";
   position:absolute;
-  inset:-6px;
+  inset:-5px;
   border-radius:inherit;
   pointer-events:none;
-  border:1px solid rgba(255,220,90,.6);
-  box-shadow:0 0 14px rgba(255,220,90,.4);
-  animation:chosenAura 2.8s ease-in-out infinite;
+  border:1px solid rgba(232,199,122,.56);
+  box-shadow:0 0 12px rgba(232,199,122,.32);
+  animation:chosenAura 3.2s ease-in-out infinite;
   z-index:5;
 }
 .chosenReady::after{
   content:"";
   position:absolute;
-  inset:-2px;
+  inset:-1px;
   border-radius:inherit;
   pointer-events:none;
-  border:1px solid rgba(255,244,198,.9);
+  border:1px solid rgba(255,244,206,.78);
   z-index:4;
 }
 
 @keyframes chosenAura{
-  0%,100%{ opacity:.35; }
-  50%{ opacity:.85; }
+  0%,100%{ opacity:.38; }
+  50%{ opacity:.82; }
 }
 
 .attackArrowSvg{
@@ -86,16 +119,16 @@
 }
 .attackArrowPath{
   fill:none;
-  stroke:#ff2b2b;
-  stroke-width:6;
+  stroke:#d9534f;
+  stroke-width:4.5;
   stroke-linecap:round;
   stroke-linejoin:round;
   marker-end:url(#attackArrowHead);
-  filter:drop-shadow(0 0 8px rgba(255,0,0,.75));
+  filter:drop-shadow(0 2px 6px rgba(10,4,4,.75)) drop-shadow(0 0 6px rgba(217,83,79,.45));
 }
 .attackTargetGlow{
-  outline:2px solid rgba(255,40,40,.9);
-  box-shadow:0 0 18px rgba(255,0,0,.55);
+  outline:2px solid rgba(224,102,88,.9);
+  box-shadow:0 0 16px rgba(224,102,88,.45);
 }
 
 .combatAttackSvg {
@@ -106,13 +139,29 @@
   pointer-events:none;
   z-index:9998;
 }
+.combatAttackHalo {
+  fill:none;
+  stroke:rgba(12, 8, 6, 0.58);
+  stroke-width:8.5;
+  stroke-linecap:round;
+}
 .combatAttackPath {
   fill:none;
-  stroke:#ffad87;
-  stroke-width:5;
+  stroke:#efc28c;
+  stroke-width:3.8;
   stroke-linecap:round;
+  stroke-dasharray:10 6;
   marker-end:url(#combatArrowHead);
-  filter:drop-shadow(0 0 4px #170b08) drop-shadow(0 0 7px #e86e4c);
+  filter:drop-shadow(0 0 6px rgba(232,162,92,.42));
+  animation:combatArrowFlow .65s linear infinite;
+}
+@keyframes combatArrowFlow {
+  from { stroke-dashoffset: 16; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes combatNoticeIn {
+  from { opacity:0; transform:translate(-50%, -8px); }
+  to { opacity:1; transform:translate(-50%, 0); }
 }
 .combatNotice {
   position:fixed;
@@ -121,30 +170,36 @@
   transform:translateX(-50%);
   width:max-content;
   max-width:min(640px, calc(100vw - 24px));
-  padding:10px 16px;
-  border:1px solid #e8b06d;
+  padding:10px 18px;
+  border:1px solid rgba(224,191,121,.46);
   border-radius:12px;
-  background:#151b29;
-  color:#fff3df;
-  box-shadow:0 4px 18px #0009;
+  background:linear-gradient(180deg, rgba(22,26,38,.94), rgba(12,15,24,.96));
+  backdrop-filter:blur(8px);
+  color:#f5ebd8;
+  box-shadow:0 12px 32px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,244,214,.1);
   z-index:10001;
   pointer-events:none;
   text-align:center;
   font-size:14px;
+  animation:combatNoticeIn .22s cubic-bezier(.22, 1, .36, 1);
 }
 .combatNotice[hidden] { display:none; }
-.combatNotice strong { display:block; color:#ffc785; font-size:12px; text-transform:uppercase; margin-bottom:4px; }
+.combatNotice strong { display:block; color:#e9c37a; font-size:11px; letter-spacing:.12em; text-transform:uppercase; margin-bottom:3px; }
+.combatNotice[data-stage="cancelled"] { border-color:rgba(217,119,119,.45); }
+.combatNotice[data-stage="cancelled"] strong { color:#e89b9b; }
+.combatNotice[data-stage="resolved"] { border-color:rgba(160,204,174,.42); }
+.combatNotice[data-stage="resolved"] strong { color:#a8d5b8; }
 #board .combatDeclaredAttacker {
-  outline:3px solid #ff7466;
+  outline:2px solid #e07a68;
   outline-offset:3px;
   border-radius:10px;
-  box-shadow:0 0 20px #ff554499;
+  box-shadow:0 0 18px rgba(224,122,104,.46);
 }
 #board .combatDeclaredTarget {
-  outline:3px solid #ffca87;
+  outline:2px solid #e8c488;
   outline-offset:3px;
   border-radius:10px;
-  box-shadow:0 0 22px #ffbc6699;
+  box-shadow:0 0 20px rgba(232,196,136,.48);
 }
 
 #board .card.slotCard.can-attack:not(.tapped) {
@@ -204,13 +259,46 @@
 #board #btnLeaderPower.is-ready:not(:disabled),
 #arenaCol #youHand > .card.handCard.is-playable {
   border-color:rgb(var(--battle-glow));
-  outline:1px solid rgba(var(--battle-glow),.85);
+  outline:1px solid rgba(var(--battle-glow),.82);
   outline-offset:1px;
   box-shadow:
-    0 0 0 1px rgba(255,255,255,.35),
-    0 0 8px rgba(var(--battle-glow),.65),
-    0 0 20px rgba(var(--battle-glow),.28),
-    0 8px 18px rgba(0,0,0,.32);
+    0 0 0 1px rgba(255,255,255,.28),
+    0 0 7px rgba(var(--battle-glow),.48),
+    0 0 16px rgba(var(--battle-glow),.2),
+    0 8px 18px rgba(0,0,0,.34);
+}
+
+@keyframes damageFloat {
+  0% { opacity:0; transform:translate(-50%, -25%) scale(.72); }
+  18% { opacity:1; transform:translate(-50%, -65%) scale(1.18); }
+  45% { opacity:1; transform:translate(-50%, -95%) scale(1); }
+  100% { opacity:0; transform:translate(-50%, -155%) scale(.92); }
+}
+.combatDamagePop {
+  position:fixed;
+  z-index:10010;
+  pointer-events:none;
+  font:800 28px/1 "Cinzel", Georgia, serif;
+  color:#ffd9a0;
+  text-shadow:
+    0 2px 0 rgba(70, 18, 14, .95),
+    0 0 14px rgba(217, 83, 79, .85),
+    0 6px 16px rgba(0, 0, 0, .75);
+  animation:damageFloat 620ms cubic-bezier(.22, 1, .36, 1) forwards;
+}
+
+@keyframes playableSheen {
+  0%, 100% { filter:brightness(1); }
+  50% { filter:brightness(1.08) saturate(1.06); }
+}
+
+#arenaCol #youHand > .card.handCard.is-playable {
+  animation:playableSheen 2.8s ease-in-out infinite;
+}
+
+#arenaCol #youHand > .card.handCard.is-playable:hover,
+#arenaCol #youHand > .card.handCard.is-playable:focus-visible {
+  animation:none;
 }
 
 #arenaCol #youHand > .card.handCard.is-playable:focus-visible {
@@ -218,9 +306,169 @@
   outline-offset:3px;
 }
 
+#board .arena.is-active-turn {
+  border-color:rgba(232, 199, 122, .48) !important;
+  box-shadow:inset 0 0 0 1px rgba(255, 240, 196, .12), 0 0 22px rgba(224, 191, 121, .12);
+}
+
+@keyframes cardFlashInOut {
+  0% { opacity:0; transform:translate(-50%, -44%) scale(.82); }
+  16% { opacity:1; transform:translate(-50%, -50%) scale(1.04); }
+  26% { opacity:1; transform:translate(-50%, -50%) scale(1); }
+  74% { opacity:1; transform:translate(-50%, -50%) scale(1); }
+  100% { opacity:0; transform:translate(-50%, -55%) scale(.95); }
+}
+
+.cardActivationFlash {
+  --flash-accent:224, 191, 121;
+  position:fixed;
+  left:50%;
+  top:50%;
+  transform:translate(-50%, -50%);
+  width:clamp(160px, 15vw, 210px);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:6px;
+  pointer-events:none;
+  z-index:10015;
+  animation:cardFlashInOut 820ms cubic-bezier(.22, 1, .36, 1) forwards;
+}
+
+.cardActivationFlash[data-tone="spell"] { --flash-accent:125, 195, 248; }
+.cardActivationFlash[data-tone="trick"] { --flash-accent:196, 152, 248; }
+.cardActivationFlash[data-tone="env"] { --flash-accent:134, 214, 168; }
+.cardActivationFlash[data-tone="power"] { --flash-accent:245, 206, 118; }
+.cardActivationFlash[data-tone="enemy"] { --flash-accent:232, 124, 108; }
+
+.cardActivationFlashLabel {
+  padding:2px 10px;
+  border-radius:999px;
+  border:1px solid rgba(var(--flash-accent), .65);
+  background:rgba(12, 16, 26, .92);
+  color:rgb(var(--flash-accent));
+  font:700 10px/1.2 "Cinzel", Georgia, serif;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  box-shadow:0 4px 12px rgba(0, 0, 0, .48);
+}
+
+.cardActivationFlashFrame {
+  width:100%;
+  aspect-ratio:63 / 88;
+  border-radius:12px;
+  overflow:hidden;
+  border:1.5px solid rgba(var(--flash-accent), .82);
+  background:#0b0e16;
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, .68),
+    0 0 26px rgba(var(--flash-accent), .34),
+    inset 0 1px 0 rgba(255, 250, 232, .25);
+}
+
+.cardActivationFlashFrame img {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+
+.cardActivationFlashName {
+  max-width:100%;
+  padding:3px 10px;
+  border-radius:8px;
+  background:rgba(10, 13, 22, .9);
+  border:1px solid rgba(var(--flash-accent), .32);
+  color:#f5ebd8;
+  font:600 11px/1.25 "Source Sans 3", sans-serif;
+  text-align:center;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  box-shadow:0 6px 16px rgba(0, 0, 0, .45);
+}
+
+@media (max-width: 760px) {
+  .cardActivationFlash {
+    left:50%;
+    top:42%;
+    width:clamp(124px, 34vw, 152px);
+  }
+}
+
+@keyframes turnBannerInOut {
+  0% { opacity:0; transform:translate(-50%, -50%) scale(.94); letter-spacing:.28em; }
+  18% { opacity:1; transform:translate(-50%, -50%) scale(1); letter-spacing:.18em; }
+  76% { opacity:1; transform:translate(-50%, -50%) scale(1); letter-spacing:.18em; }
+  100% { opacity:0; transform:translate(-50%, -50%) scale(1.03); letter-spacing:.22em; }
+}
+
+.turnBanner {
+  position:fixed;
+  left:50%;
+  top:50%;
+  transform:translate(-50%, -50%);
+  padding:10px 34px;
+  border-top:1px solid rgba(224, 191, 121, .72);
+  border-bottom:1px solid rgba(224, 191, 121, .72);
+  background:linear-gradient(90deg, transparent, rgba(14, 18, 28, .92) 20%, rgba(14, 18, 28, .92) 80%, transparent);
+  color:#f4dca0;
+  font:700 clamp(18px, 2.2vw, 24px)/1.2 "Cinzel", Georgia, serif;
+  letter-spacing:.18em;
+  text-transform:uppercase;
+  text-shadow:0 2px 12px rgba(0, 0, 0, .75);
+  pointer-events:none;
+  white-space:nowrap;
+  z-index:10012;
+  animation:turnBannerInOut 1050ms cubic-bezier(.22, 1, .36, 1) forwards;
+}
+
+.turnBanner[data-owner="enemy"] {
+  border-color:rgba(162, 178, 206, .52);
+  color:#cfd9ea;
+}
+
+.sfxToggleBtn {
+  position:fixed;
+  right:14px;
+  bottom:14px;
+  z-index:10025;
+  width:36px;
+  height:36px;
+  display:grid;
+  place-items:center;
+  border-radius:10px;
+  border:1px solid rgba(224, 191, 121, .38);
+  background:linear-gradient(180deg, rgba(24, 29, 42, .92), rgba(12, 16, 24, .95));
+  color:#f2dfad;
+  font-size:15px;
+  line-height:1;
+  cursor:pointer;
+  box-shadow:0 6px 18px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 244, 214, .1);
+  transition:border-color 160ms ease, transform 140ms ease, background 160ms ease;
+}
+
+.sfxToggleBtn:hover {
+  border-color:rgba(242, 212, 144, .78);
+  transform:translateY(-1px);
+}
+
+.sfxToggleBtn[aria-pressed="true"] {
+  opacity:.72;
+  border-color:rgba(160, 168, 184, .34);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .chosenReady::before {
+  .chosenReady::before,
+  .combatAttackPath,
+  .combatNotice,
+  .combatDamagePop,
+  .cardActivationFlash,
+  .turnBanner,
+  #arenaCol #youHand > .card.handCard.is-playable {
     animation:none;
+  }
+  .chosenReady::before {
     opacity:.6;
   }
 }

@@ -32,6 +32,8 @@ export class SpectatorRoom extends Room<MatchState> {
 			matchRoomId: this.matchRoomId,
 			kind: "spectator"
 		});
+		// Spectators are read-only; silently ignore any gameplay commands.
+		this.onMessage("*", () => {});
 		this.unsubscribe = subscribeSpectatorChannel(this.matchRoomId, {
 			onSnapshot: (snapshot) => this.applySnapshot(snapshot),
 			onEvent: (name, payload) => this.broadcast(name, payload)
@@ -61,6 +63,10 @@ export class SpectatorRoom extends Room<MatchState> {
 
 	private applySnapshot(snapshot: SpectatorSnapshot) {
 		this.state.phase = snapshot.phase;
+		this.state.initiativeStatus = String(snapshot.initiativeStatus || "WAITING");
+		this.state.p1InitiativeRoll = Number(snapshot.p1InitiativeRoll || 0);
+		this.state.p2InitiativeRoll = Number(snapshot.p2InitiativeRoll || 0);
+		this.state.initiativeWinnerSlot = String(snapshot.initiativeWinnerSlot || "");
 		Object.assign(this.state.publicAttack, snapshot.publicAttack);
 		this.state.serverSeq = snapshot.serverSeq;
 		this.syncPublicPlayer("p1", snapshot.players.p1.displayName, snapshot.players.p1.avatarId);
@@ -92,6 +98,8 @@ export class SpectatorRoom extends Room<MatchState> {
 		target.slot = source.slot;
 		target.deckId = source.deckId;
 		target.leaderId = source.leaderId;
+		target.sleeveId = String(source.sleeveId || "");
+		target.playmatId = String(source.playmatId || "");
 		replaceStringArray(target.deck, source.deck);
 		replaceStringArray(target.hand, source.hand);
 		replaceStringArray(target.field, source.field);

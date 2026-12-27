@@ -79,6 +79,9 @@ function bindMatch(room, events) {
 	room.onMessage("effect_log", (msg) => {
 		events.logs.push(msg);
 	});
+	room.onMessage("mulligan_resolved", (msg) => {
+		events.mulliganResolved = msg;
+	});
 	room.onStateChange((state) => {
 		events.state = state;
 	});
@@ -105,10 +108,20 @@ async function createReadyLobbyPair() {
 
 	roomA.send("set_name", { name: "Tester A" });
 	roomB.send("set_name", { name: "Tester B" });
-	roomA.send("choose_deck", { deckId: "deck-a", leaderId: "leader-a", cards: [] });
-	roomA.send("choose_leader", { leaderId: "leader-a" });
-	roomB.send("choose_deck", { deckId: "deck-b", leaderId: "leader-b", cards: [] });
-	roomB.send("choose_leader", { leaderId: "leader-b" });
+	roomA.send("choose_deck", {
+		deckId: "deck-a",
+		leaderId: "Valbrak, O Mago Popular",
+		cards: [],
+		accessories: { sleeve: "sleeve-arcano", playmat: "playmat-livro-arcano" }
+	});
+	roomA.send("choose_leader", { leaderId: "Valbrak, O Mago Popular" });
+	roomB.send("choose_deck", {
+		deckId: "deck-b",
+		leaderId: "Katsu, o Vingador",
+		cards: [],
+		accessories: { sleeve: "sleeve-marcial", playmat: "playmat-sede-de-vinganca" }
+	});
+	roomB.send("choose_leader", { leaderId: "Katsu, o Vingador" });
 
 	await waitFor(() => {
 		const lobby = eventsA.lastLobby ?? eventsB.lastLobby;
@@ -168,20 +181,6 @@ async function main() {
 	const spectatorLookup = await fetchJson(`${HTTP_BASE.replace(/\/+$/, "")}/matches/${encodeURIComponent(matchRoomId)}/spectator`);
 	assert(String(spectatorLookup?.spectatorRoomId || "") === spectatorRoomIdFromStart, "spectator lookup endpoint should resolve the spectator room");
 	console.log("[SPECTATOR_SMOKE] ✅ spectator lookup endpoint resolves the room");
-	await waitFor(() => playerAEvents.state && playerBEvents.state, "players receive initiative state");
-	await waitFor(() => {
-		const state = playerAEvents.state;
-		if (state.initiativeStatus === "ROLLING") {
-			playerARoom.send("roll_initiative");
-			playerBRoom.send("roll_initiative");
-		}
-		if (state.initiativeStatus === "CHOOSING") {
-			const winner = state.initiativeWinnerSlot === playerAEvents.assign?.slot ? playerARoom : playerBRoom;
-			winner.send("choose_starter", { starterSlot: "p1" });
-		}
-		return state.game.phase === "MULLIGAN";
-	}, "initiative resolves to the opening hand");
-
 	const spectatorClients = [];
 	const spectatorRooms = [];
 	const spectatorEvents = [];
@@ -196,7 +195,30 @@ async function main() {
 		spectatorEvents.push(events);
 	}
 
-	await waitFor(() => playerAEvents.state && playerBEvents.state && spectatorEvents.every((events) => !!events.state), "initial match and spectator state");
+	await waitFor(() => playerAEvents.state && playerBEvents.state && spectatorEvents.every((events) => !!events.state), "players and spectators receive initiative state");
+	for (const [index, events] of spectatorEvents.entries()) {
+		assert(events.state?.phase === "INITIATIVE", `spectator ${index} should observe INITIATIVE phase`);
+		assert(events.state?.game?.p1?.sleeveId && events.state?.game?.p1?.playmatId, `spectator ${index} should receive p1 sleeve/playmat`);
+		assert(events.state?.game?.p2?.sleeveId && events.state?.game?.p2?.playmatId, `spectator ${index} should receive p2 sleeve/playmat`);
+	}
+
+	let sawInitiativeRollsOnSpectators = false;
+	await waitFor(() => {
+		const state = playerAEvents.state;
+		if (state.initiativeStatus === "ROLLING") {
+			playerARoom.send("roll_initiative");
+			playerBRoom.send("roll_initiative");
+		}
+		if (spectatorEvents.every((e) => Number(e.state?.p1InitiativeRoll || 0) > 0 && Number(e.state?.p2InitiativeRoll || 0) > 0)) {
+			sawInitiativeRollsOnSpectators = true;
+		}
+		if (state.initiativeStatus === "CHOOSING" && sawInitiativeRollsOnSpectators) {
+			const winner = state.initiativeWinnerSlot === playerAEvents.assign?.slot ? playerARoom : playerBRoom;
+			winner.send("choose_starter", { starterSlot: "p1" });
+		}
+		return state.game.phase === "MULLIGAN" && spectatorEvents.every((e) => e.state?.game?.phase === "MULLIGAN");
+	}, "initiative rolls propagate to spectators and resolve to opening hand");
+	assert(sawInitiativeRollsOnSpectators, "spectators should observe rolled D20 values during INITIATIVE");
 
 	for (const [index, events] of spectatorEvents.entries()) {
 		assert(events.assign?.spectator === true, `spectator ${index} should receive spectator assign message`);
@@ -214,10 +236,14 @@ async function main() {
 	}
 	console.log(`[SPECTATOR_SMOKE] ✅ ${EXTRA_SPECTATORS} spectator(s) received masked state`);
 
-	playerARoom.send("submit_mulligan", { indices: [] });
-	playerBRoom.send("submit_mulligan", { indices: [] });
+	playerARoom.send("submit_mulligan", { indices: [0, 2] });
+	playerBRoom.send("submit_mulligan", { indices: [1] });
 	await waitFor(() => playerAEvents.state.game.phase === "PREP"
-		&& spectatorEvents.every(events => events.state?.game?.phase === "PREP"), "mulligan completes for players and spectators");
+		&& spectatorEvents.every(events => events.state?.game?.phase === "PREP" && !!events.mulliganResolved), "mulligan completes for players and spectators");
+	for (const [index, events] of spectatorEvents.entries()) {
+		const totalSwapped = Number(events.mulliganResolved?.p1Swapped || 0) + Number(events.mulliganResolved?.p2Swapped || 0);
+		assert(totalSwapped === 3, `spectator ${index} should receive public mulligan swap counts`);
+	}
 
 	const phaseBefore = String(playerAEvents.state?.game?.phase || "");
 	const phaseEventCountBefore = spectatorEvents[0]?.phaseChanged.length ?? 0;

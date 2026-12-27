@@ -3,6 +3,21 @@
 import { bindMatchHandlers, connectClient, joinMatchById, resolveSpectatorRoomId } from "../net/mp";
 import { animateCardTransfer, animateEl, bindAttackTargetHover, setChosenReady, setupAttackArrow, startAttackArrow, stopAttackArrow } from "../animations/animationHelpers";
 import { createCombatPresentation } from "../animations/combatPresentation";
+import {
+	initTableFeedback,
+	isCardFlashActive,
+	isMulliganShowcaseRunning,
+	playDeckDrawFlightAnimation,
+	playDeckShuffleAnimation,
+	playMulliganShowcaseAnimation,
+	playPutCardBottomDeckAnimation,
+	playTurnSfx,
+	runAfterCardFlash,
+	showCardActivationFlash,
+	showTurnBanner,
+	type MulliganCardOrigin
+} from "../ui/tableFeedback";
+import { getInitiativeDiceSettledState, resolveDieFiliation, syncInitiativeDice3D, type DieFiliation } from "../ui/initiativeDice3d";
 import { getGameInputs, log, logText, renderButtonRow } from "../ui/gameView";
 import { setupBoardScale } from "../ui/boardScale";
 import { setupArenaSlots } from "../ui/arenaSlots";
@@ -52,6 +67,7 @@ const view = getGameInputs();
 setupBoardScale();
 setupArenaSlots();
 setupAttackArrow();
+initTableFeedback();
 setupMobilePreviewToggle();
 const mobileCardInspect = createMobileCardInspect();
 
@@ -341,10 +357,50 @@ document.addEventListener("visibilitychange", () => reportClientDiagnostic(`visi
 window.addEventListener("error", (event) => reportClientDiagnostic("window_error", event.message || "unknown error"));
 window.addEventListener("unhandledrejection", (event) => reportClientDiagnostic("unhandled_rejection", String(event.reason || "unknown rejection")));
 
+let bypassFlashDefer = false;
+
+function flashPlayedCard(msg: any): void {
+	const cardId = String(msg?.cardId || msg?.card?.id || "").trim();
+	if (!cardId) return;
+	const card = resolveCard(cardId);
+	if (!card?.img) return;
+	const kind = getCardKind(cardId);
+	const side = sideFromServerSlot((msg?.slot || "") as "p1" | "p2");
+	const tone = kind === "spell" ? "spell"
+		: kind === "truque" ? "trick"
+		: kind === "env" ? "env"
+		: side === "ai" ? "enemy"
+		: "gold";
+	const label = kind === "spell" ? "Magia"
+		: kind === "truque" ? "Truque"
+		: kind === "env" ? "Ambiente"
+		: kind === "equip" ? "Equipamento"
+		: "Invocação";
+	showCardActivationFlash({
+		cardId,
+		name: card.name || cardId,
+		imageSrc: asThumbnailAssetPath(card.img),
+		label,
+		tone,
+		deferState: kind !== "ally"
+	});
+}
+
 function animateChosenPowerActivation(side: BattleSide): void {
 	const leaderSlotId = side === "you" ? "you-leader" : "ai-leader";
 	animateEl(document.querySelector(`#${leaderSlotId} > .card`), "anim-power");
 	if (side === "you") animateEl(view.btnLeaderPower, "anim-power");
+	const leaderId = side === "you" ? currentMyLeader : currentEnemyLeader;
+	const leader = leaderId ? resolveCard(leaderId) : null;
+	if (leader?.img) {
+		showCardActivationFlash({
+			cardId: leaderId,
+			name: leader.name || leaderId,
+			imageSrc: asThumbnailAssetPath(leader.img),
+			label: "Poder do Escolhido",
+			tone: "power"
+		});
+	}
 }
 
 function animatePileEntryIfNeeded(slotId: string, previousCards: string[], nextCards: string[]): void {
@@ -1846,10 +1902,292 @@ function syncBoardCard(slot: HTMLElement, cardId: string, inspectorView: Inspect
 	return card;
 }
 
-function hideMulliganModal(): void {
-	const modal = document.getElementById("mulliganModal") as HTMLElement | null;
-	if (modal) modal.style.display = "none";
+let pendingMulliganShowcase = false;
+let lastOpponentMulliganSwapped = 0;
+const pendingDrawCount: Record<BattleSide, number> = { you: 0, ai: 0 };
+const pendingBottomBeforeDraw: Record<BattleSide, boolean> = { you: false, ai: false };
+
+function resolveCardElementFrontSrc(el: HTMLElement): string {
+	const img = el.querySelector<HTMLImageElement>(".slotCardImg");
+	if (img?.currentSrc) return img.currentSrc;
+	if (img?.src) return img.src;
+	const def = resolveCard(String(el.dataset.cardId || ""));
+	return def?.img ? asThumbnailAssetPath(def.img) : "";
 }
+
+function resolveDeckSleeveSrc(side: BattleSide): string {
+	const deckSlotId = side === "you" ? "you-deck" : "ai-deck";
+	const liveDeckImg = document.querySelector<HTMLImageElement>(`#${deckSlotId} .slotCardImg`);
+	if (liveDeckImg && liveDeckImg.complete && liveDeckImg.naturalWidth > 0 && liveDeckImg.currentSrc) {
+		return liveDeckImg.currentSrc;
+	}
+	const raw = cardBackAssetForSide(side);
+	if (raw.startsWith("/assets/")) {
+		const thumb = raw.replace(/\.(png|jpe?g|webp|avif)$/i, ".thumb.webp");
+		return asAssetPath(`/publicadas${thumb}`);
+	}
+	return asThumbnailAssetPath(raw);
+}
+
+function handleDeckLogEvent(name: string, msg: any): void {
+	if (name === "MULLIGAN_RESOLVED") {
+		const p1Swapped = Math.max(0, Number(msg?.p1Swapped || 0));
+		const p2Swapped = Math.max(0, Number(msg?.p2Swapped || 0));
+		lastOpponentMulliganSwapped = slot === "p1" ? p2Swapped : p1Swapped;
+		if (isSpectator) {
+			const youDeck = document.getElementById("you-deck");
+			const aiDeck = document.getElementById("ai-deck");
+			const youSleeve = resolveDeckSleeveSrc("you");
+			const aiSleeve = resolveDeckSleeveSrc("ai");
+			if (p1Swapped > 0 && youDeck) {
+				const youHandRect = document.getElementById("youHand")?.getBoundingClientRect();
+				playPutCardBottomDeckAnimation({
+					deckEl: youDeck,
+					sleeveSrc: youSleeve,
+					source: youHandRect && youHandRect.width > 0 ? "hand" : "top",
+					count: Math.min(3, p1Swapped),
+					handOrigins: youHandRect && youHandRect.width > 0
+						? Array.from({ length: Math.min(3, p1Swapped) }, () => ({
+							rect: new DOMRect(youHandRect.left + youHandRect.width / 2 - 28, youHandRect.top, 56, 78),
+							imageSrc: youSleeve
+						}))
+						: undefined
+				});
+			}
+			if (p2Swapped > 0 && aiDeck) {
+				const aiHandRect = document.getElementById("aiHand")?.getBoundingClientRect();
+				playPutCardBottomDeckAnimation({
+					deckEl: aiDeck,
+					sleeveSrc: aiSleeve,
+					source: aiHandRect && aiHandRect.width > 0 ? "hand" : "top",
+					count: Math.min(3, p2Swapped),
+					handOrigins: aiHandRect && aiHandRect.width > 0
+						? Array.from({ length: Math.min(3, p2Swapped) }, () => ({
+							rect: new DOMRect(aiHandRect.left + aiHandRect.width / 2 - 28, aiHandRect.top, 56, 78),
+							imageSrc: aiSleeve
+						}))
+						: undefined
+				});
+			}
+			const shuffleDelay = p1Swapped > 0 || p2Swapped > 0 ? 760 : 80;
+			window.setTimeout(() => {
+				if (youDeck) playDeckShuffleAnimation(youDeck, youSleeve);
+				if (aiDeck) playDeckShuffleAnimation(aiDeck, aiSleeve);
+			}, shuffleDelay);
+		}
+		return;
+	}
+	if (name !== "DECK_ACTION") return;
+	const side = sideFromServerSlot((msg?.slot || "") as "p1" | "p2");
+	if (!side) return;
+	const deckEl = document.getElementById(side === "you" ? "you-deck" : "ai-deck");
+	const sleeveSrc = resolveDeckSleeveSrc(side);
+	const kind = String(msg?.kind || "");
+	if (kind === "draw") {
+		if (currentPhase === "MULLIGAN" || currentPhase === "INITIATIVE" || isMulliganShowcaseRunning()) return;
+		pendingDrawCount[side] += Math.max(1, Number(msg?.count || 1));
+		return;
+	}
+	if (kind === "shuffle") {
+		playDeckShuffleAnimation(deckEl, sleeveSrc);
+		return;
+	}
+	if (kind === "bottom") {
+		const source = msg?.source === "hand" ? "hand" : "top";
+		const count = Math.max(1, Number(msg?.count || 1));
+		pendingBottomBeforeDraw[side] = true;
+
+		let handOrigins: Array<{ rect: DOMRect; imageSrc?: string }> | undefined;
+		if (source === "hand") {
+			const containerId = side === "you" ? "youHand" : "aiHand";
+			const cards = Array.from(document.querySelectorAll<HTMLElement>(`#${containerId} > .handCard`));
+			if (cards.length) {
+				const picked = cards.slice(Math.max(0, cards.length - count));
+				handOrigins = picked.map((el) => ({
+					rect: el.getBoundingClientRect(),
+					imageSrc: side === "you" ? resolveCardElementFrontSrc(el) : sleeveSrc
+				}));
+			}
+		}
+		playPutCardBottomDeckAnimation({
+			deckEl,
+			sleeveSrc,
+			source,
+			count,
+			handOrigins
+		});
+	}
+}
+
+function captureMulliganOrigins(): MulliganCardOrigin[] | null {
+	const modal = document.getElementById("mulliganModal") as HTMLElement | null;
+	const grid = document.getElementById("mulliganGrid") as HTMLElement | null;
+	if (!modal || modal.style.display === "none" || !grid) return null;
+	const cards = Array.from(grid.querySelectorAll<HTMLElement>(":scope > .card"));
+	if (!cards.length) return null;
+	pendingMulliganShowcase = true;
+	return cards.map((cardEl, index) => ({
+		rect: cardEl.getBoundingClientRect(),
+		cardId: String(cardEl.dataset.cardId || ""),
+		imageSrc: cardEl.querySelector<HTMLImageElement>(".slotCardImg")?.src || "",
+		swapped: mulliganSelectedIndexes.has(index)
+	}));
+}
+
+function triggerMulliganSwapIfNeeded(origins: MulliganCardOrigin[] | null, postMulliganHand: string[]): void {
+	pendingMulliganShowcase = false;
+	if (!origins || !origins.length) return;
+	const modalEl = document.getElementById("mulliganModal") as HTMLElement | null;
+	const gridEl = document.getElementById("mulliganGrid") as HTMLElement | null;
+	const oppSwapped = lastOpponentMulliganSwapped;
+	lastOpponentMulliganSwapped = 0;
+
+	playMulliganShowcaseAnimation({
+		modalEl,
+		gridEl,
+		origins,
+		postMulliganHand,
+		buildFanCard: (cardId, index, total) => {
+			const cardEl = buildHandCard(cardId, false, undefined, { cardId, side: "you", lane: "hand", index });
+			cardEl.draggable = false;
+			cardEl.ondragstart = null;
+			const half = Math.max((total - 1) / 2, 1);
+			const offset = total > 1 ? (index - (total - 1) / 2) / half : 0;
+			cardEl.style.setProperty("--mulligan-order", String(index + 1));
+			cardEl.style.setProperty("--mulligan-angle", `${(offset * 8.5).toFixed(2)}deg`);
+			cardEl.style.setProperty("--mulligan-arc", `${(offset * offset * 16).toFixed(1)}px`);
+			return cardEl;
+		},
+		youDeckEl: document.getElementById("you-deck"),
+		aiDeckEl: document.getElementById("ai-deck"),
+		youSleeveSrc: resolveDeckSleeveSrc("you"),
+		aiSleeveSrc: resolveDeckSleeveSrc("ai"),
+		oppSwappedCount: oppSwapped,
+		getFinalHandEls: () => {
+			applyHandStackLayout("youHand");
+			return Array.from(document.querySelectorAll<HTMLElement>("#youHand > .handCard"));
+		},
+		resolveFrontSrc: resolveCardElementFrontSrc
+	});
+}
+
+function animateGameplayDeckDraws(
+	previousPhase: string,
+	nextPhase: string,
+	previousMyHand: string[],
+	nextMyHand: string[],
+	previousMyDeckLen: number,
+	nextMyDeckLen: number,
+	previousEnemyHandLen: number,
+	nextEnemyHandLen: number,
+	previousEnemyDeckLen: number,
+	nextEnemyDeckLen: number
+): void {
+	if (!previousPhase || previousPhase === "INITIATIVE" || previousPhase === "MULLIGAN" || nextPhase === "MULLIGAN" || isMulliganShowcaseRunning()) {
+		pendingDrawCount.you = 0;
+		pendingDrawCount.ai = 0;
+		pendingBottomBeforeDraw.you = false;
+		pendingBottomBeforeDraw.ai = false;
+		return;
+	}
+
+	const queuedMyDraws = pendingDrawCount.you;
+	const myBottomDelay = pendingBottomBeforeDraw.you;
+	pendingDrawCount.you = 0;
+	pendingBottomBeforeDraw.you = false;
+
+	if (!isSpectator) {
+		const newFlags = getNewHandEntryFlags(nextMyHand, previousMyHand);
+		const shouldDraw = queuedMyDraws > 0 || (newFlags.some(Boolean) && nextMyDeckLen < previousMyDeckLen);
+		if (shouldDraw) {
+			applyHandStackLayout("youHand");
+			const handEls = Array.from(document.querySelectorAll<HTMLElement>("#youHand > .handCard"));
+			let targetEls = handEls.filter((_, idx) => !!newFlags[idx]);
+			if (!targetEls.length && queuedMyDraws > 0 && handEls.length > 0) {
+				targetEls = handEls.slice(Math.max(0, handEls.length - queuedMyDraws));
+			}
+			if (targetEls.length > 0) {
+				playDeckDrawFlightAnimation({
+					deckEl: document.getElementById("you-deck"),
+					targetEls,
+					sleeveSrc: resolveDeckSleeveSrc("you"),
+					faceUp: true,
+					resolveFrontSrc: resolveCardElementFrontSrc,
+					initialDelayMs: myBottomDelay ? 520 : 0
+				});
+			}
+		}
+	} else {
+		const count = Math.max(queuedMyDraws, nextMyDeckLen < previousMyDeckLen ? Math.max(0, nextMyHand.length - previousMyHand.length) : 0);
+		if (count > 0) {
+			applyHandStackLayout("youHand");
+			const handEls = Array.from(document.querySelectorAll<HTMLElement>("#youHand > .handCard"));
+			const targetEls = handEls.slice(Math.max(0, handEls.length - count));
+			if (targetEls.length > 0) {
+				playDeckDrawFlightAnimation({
+					deckEl: document.getElementById("you-deck"),
+					targetEls,
+					sleeveSrc: resolveDeckSleeveSrc("you"),
+					faceUp: false,
+					initialDelayMs: myBottomDelay ? 520 : 0
+				});
+			}
+		}
+	}
+
+	const queuedEnemyDraws = pendingDrawCount.ai;
+	const enemyBottomDelay = pendingBottomBeforeDraw.ai;
+	pendingDrawCount.ai = 0;
+	pendingBottomBeforeDraw.ai = false;
+
+	const enemyCount = Math.max(queuedEnemyDraws, nextEnemyDeckLen < previousEnemyDeckLen ? Math.max(0, nextEnemyHandLen - previousEnemyHandLen) : 0);
+	if (enemyCount > 0) {
+		applyHandStackLayout("aiHand");
+		const aiEls = Array.from(document.querySelectorAll<HTMLElement>("#aiHand > .handCard"));
+		const targetEls = aiEls.slice(Math.max(0, aiEls.length - enemyCount));
+		if (targetEls.length > 0) {
+			playDeckDrawFlightAnimation({
+				deckEl: document.getElementById("ai-deck"),
+				targetEls,
+				sleeveSrc: resolveDeckSleeveSrc("ai"),
+				faceUp: false,
+				initialDelayMs: enemyBottomDelay ? 520 : 0
+			});
+		}
+	}
+}
+
+function hideMulliganModal(): void {
+	if (pendingMulliganShowcase || isMulliganShowcaseRunning()) return;
+	const modal = document.getElementById("mulliganModal") as HTMLElement | null;
+	if (modal) {
+		modal.classList.remove("is-resolving-mulligan");
+		modal.style.display = "none";
+	}
+}
+
+function getSlotDieFiliation(state: any, targetSlot: "p1" | "p2"): DieFiliation {
+	const playerGame = targetSlot === "p1" ? state?.game?.p1 : state?.game?.p2;
+	const leaderId = String(playerGame?.leaderId || "").trim();
+	const leader = leaderId ? resolveCard(leaderId) : undefined;
+	let avatarId = "";
+	const players = state?.players;
+	if (players && typeof players.forEach === "function") {
+		players.forEach((p: any) => {
+			if (String(p?.slot || "") === targetSlot && p?.avatarId) avatarId = String(p.avatarId);
+		});
+	}
+	const source = [
+		String(playerGame?.filiacao || ""),
+		String(leader?.filiacao || ""),
+		String(leader?.classe || ""),
+		leaderId,
+		avatarId
+	].filter(Boolean).join(" ");
+	return resolveDieFiliation(source);
+}
+
+let lastInitiativeState: any = null;
 
 function syncInitiativeUi(state: any): void {
 	const modal = document.getElementById("initiativeModal") as HTMLElement | null;
@@ -1861,27 +2199,70 @@ function syncInitiativeUi(state: any): void {
 	const youValue = document.getElementById("initiativeYouValue") as HTMLElement | null;
 	const opponentValue = document.getElementById("initiativeOpponentValue") as HTMLElement | null;
 	const opponentName = document.getElementById("initiativeOpponentName") as HTMLElement | null;
+	const youLabelEl = document.querySelector<HTMLElement>("#initiativeYouRoll > strong");
 	const youDieValue = youDie?.querySelector(".initiativeDieValue") as HTMLElement | null;
 	const opponentDieValue = opponentDie?.querySelector(".initiativeDieValue") as HTMLElement | null;
 	if (!modal || !intro || !rollButton || !choiceActions || !youDie || !opponentDie || !youValue || !opponentValue || !opponentName || !youDieValue || !opponentDieValue) return;
-	const active = !isSpectator && !!slot && String(state?.phase || "") === "INITIATIVE";
+	const active = !!slot && String(state?.phase || "") === "INITIATIVE";
 	if (!active) {
+		lastInitiativeState = null;
 		modal.style.display = "none";
+		syncInitiativeDice3D(
+			false,
+			youDie,
+			{ roll: 0, rolling: false, outcome: "idle", filiation: "neutral" },
+			opponentDie,
+			{ roll: 0, rolling: false, outcome: "idle", filiation: "neutral" }
+		);
 		return;
 	}
+	lastInitiativeState = state;
+	const mySlot: "p1" | "p2" = slot === "p2" ? "p2" : "p1";
+	const opponentSlot: "p1" | "p2" = mySlot === "p1" ? "p2" : "p1";
 	const status = String(state?.initiativeStatus || "WAITING");
 	const p1Roll = Number(state?.p1InitiativeRoll || 0);
 	const p2Roll = Number(state?.p2InitiativeRoll || 0);
-	const myRoll = slot === "p1" ? p1Roll : p2Roll;
-	const opponentRoll = slot === "p1" ? p2Roll : p1Roll;
-	const opponentSlot = slot === "p1" ? "p2" : "p1";
-	opponentName.textContent = getPublicPlayerName(state, opponentSlot);
+	const myRoll = mySlot === "p1" ? p1Roll : p2Roll;
+	const opponentRoll = mySlot === "p1" ? p2Roll : p1Roll;
+	const myDisplayName = getPublicPlayerName(state, mySlot);
+	const oppDisplayName = getPublicPlayerName(state, opponentSlot);
+	if (youLabelEl) youLabelEl.textContent = isSpectator ? myDisplayName : "Você";
+	opponentName.textContent = oppDisplayName;
 	const winnerSlot = String(state?.initiativeWinnerSlot || "");
-	const iWon = winnerSlot === slot;
-	const resultVisible = !!winnerSlot && !!myRoll && !!opponentRoll;
+	const iWon = winnerSlot === mySlot;
+	const hasBothRolls = !!winnerSlot && !!myRoll && !!opponentRoll;
+
+	modal.style.display = "flex";
+	syncInitiativeDice3D(
+		true,
+		youDie,
+		{
+			roll: myRoll,
+			rolling: (status === "ROLLING" || status === "TIE") && !myRoll,
+			outcome: hasBothRolls ? (iWon ? "winner" : "loser") : "idle",
+			filiation: getSlotDieFiliation(state, mySlot)
+		},
+		opponentDie,
+		{
+			roll: opponentRoll,
+			rolling: (status === "ROLLING" || status === "TIE") && !opponentRoll,
+			outcome: hasBothRolls ? (!iWon ? "winner" : "loser") : "idle",
+			filiation: getSlotDieFiliation(state, opponentSlot)
+		},
+		() => {
+			if (lastInitiativeState) syncInitiativeUi(lastInitiativeState);
+		}
+	);
+
+	const { mySettled, oppSettled } = getInitiativeDiceSettledState(myRoll, opponentRoll);
+	const myThrowing = !!myRoll && !mySettled;
+	const oppThrowing = !!opponentRoll && !oppSettled;
+	const anyThrowing = myThrowing || oppThrowing;
+	const resultVisible = hasBothRolls && mySettled && oppSettled;
 	const rolling = status === "ROLLING" && (!myRoll || !opponentRoll);
-	youDie.classList.toggle("is-rolling", rolling && !myRoll);
-	opponentDie.classList.toggle("is-rolling", rolling && !opponentRoll);
+
+	youDie.classList.toggle("is-rolling", (rolling && !myRoll) || myThrowing);
+	opponentDie.classList.toggle("is-rolling", (rolling && !opponentRoll) || oppThrowing);
 	youDie.classList.toggle("is-winner", resultVisible && iWon);
 	youDie.classList.toggle("is-loser", resultVisible && !iWon);
 	opponentDie.classList.toggle("is-winner", resultVisible && !iWon);
@@ -1890,21 +2271,33 @@ function syncInitiativeUi(state: any): void {
 	youValue.classList.toggle("is-loser", resultVisible && !iWon);
 	opponentValue.classList.toggle("is-winner", resultVisible && !iWon);
 	opponentValue.classList.toggle("is-loser", resultVisible && iWon);
-	youDieValue.textContent = myRoll ? String(myRoll) : "D20";
-	opponentDieValue.textContent = opponentRoll ? String(opponentRoll) : "D20";
-	youDie.setAttribute("aria-label", myRoll ? `Seu dado: ${myRoll}` : "Seu dado: aguardando resultado");
-	opponentDie.setAttribute("aria-label", opponentRoll ? `Dado de ${opponentName.textContent}: ${opponentRoll}` : `Dado de ${opponentName.textContent}: aguardando resultado`);
-	youValue.textContent = myRoll ? String(myRoll) : "—";
-	opponentValue.textContent = opponentRoll ? String(opponentRoll) : "—";
-	choiceActions.style.display = status === "CHOOSING" && iWon ? "flex" : "none";
-	rollButton.style.display = status === "ROLLING" ? "" : "none";
-	rollButton.disabled = !!myRoll;
-	if (status === "WAITING") intro.textContent = "Aguardando os dois jogadores para iniciar a disputa.";
-	else if (status === "ROLLING") intro.textContent = myRoll ? "Você rolou. Aguardando a rolagem do oponente." : "Role um D20. O maior resultado escolhe quem começa.";
-	else if (status === "TIE") intro.textContent = "Empate na iniciativa. Rolando novamente...";
+
+	const shownMyRoll = myRoll && mySettled ? String(myRoll) : "";
+	const shownOppRoll = opponentRoll && oppSettled ? String(opponentRoll) : "";
+	const selfPrefix = isSpectator ? `Dado de ${myDisplayName}` : "Seu dado";
+	youDieValue.textContent = shownMyRoll || "D20";
+	opponentDieValue.textContent = shownOppRoll || "D20";
+	youDie.setAttribute("aria-label", shownMyRoll ? `${selfPrefix}: ${shownMyRoll}` : `${selfPrefix}: aguardando resultado`);
+	opponentDie.setAttribute("aria-label", shownOppRoll ? `Dado de ${oppDisplayName}: ${shownOppRoll}` : `Dado de ${oppDisplayName}: aguardando resultado`);
+	youValue.textContent = shownMyRoll || (myThrowing ? "…" : "—");
+	opponentValue.textContent = shownOppRoll || (oppThrowing ? "…" : "—");
+
+	choiceActions.style.display = !isSpectator && status === "CHOOSING" && iWon && !anyThrowing ? "flex" : "none";
+	rollButton.style.display = !isSpectator && status === "ROLLING" && !myRoll ? "" : "none";
+	rollButton.disabled = isSpectator || !!myRoll;
+
+	const winnerName = iWon ? myDisplayName : oppDisplayName;
+	if (anyThrowing) intro.textContent = "Os dados estão rolando sobre a mesa...";
+	else if (status === "WAITING") intro.textContent = "Aguardando os dois jogadores para iniciar a disputa.";
+	else if (isSpectator) {
+		if (status === "ROLLING") intro.textContent = "Os jogadores estão lançando o D20 de iniciativa...";
+		else if (status === "TIE") intro.textContent = "Empate na iniciativa! Lançando os dados novamente...";
+		else if (status === "CHOOSING") intro.textContent = `${winnerName} venceu a iniciativa e está escolhendo quem começa.`;
+		else if (status === "RESOLVED") intro.textContent = `${winnerName} venceu a iniciativa.`;
+	} else if (status === "ROLLING") intro.textContent = myRoll ? "Você rolou. Aguardando a rolagem do oponente." : "Lance seu D20 na mesa. O maior resultado escolhe quem começa.";
+	else if (status === "TIE") intro.textContent = "Empate na iniciativa! Lançando os dados novamente...";
 	else if (status === "CHOOSING") intro.textContent = iWon ? "Você venceu a iniciativa. Escolha a ordem de jogo." : "Seu oponente venceu a iniciativa e está escolhendo a ordem.";
 	else if (status === "RESOLVED") intro.textContent = iWon ? "Você venceu a iniciativa e começa a partida." : "Seu oponente venceu a iniciativa e começa a partida.";
-	modal.style.display = "flex";
 }
 
 function clearMulliganCountdown(resetDeadline = true): void {
@@ -1961,6 +2354,19 @@ function updateMulliganModal(hand: string[], submitted: boolean, opponentReady: 
 	counter.textContent = `${selectedCount} carta${selectedCount === 1 ? "" : "s"} selecionada${selectedCount === 1 ? "" : "s"}`;
 	button.disabled = submitted;
 	button.textContent = submitted ? "Aguardando oponente..." : (selectedCount > 0 ? `Trocar ${selectedCount} carta${selectedCount === 1 ? "" : "s"}` : "Manter mão");
+	const boardEl = document.getElementById("board");
+	if (boardEl && typeof boardEl.getBoundingClientRect === "function" && modal.style?.setProperty) {
+		const rect = boardEl.getBoundingClientRect();
+		const viewW = document.documentElement?.clientWidth || 0;
+		if (rect.width > 180 && viewW > 0) {
+			modal.style.setProperty("--board-center-offset-x", `${Math.round(rect.left + rect.width / 2 - viewW / 2)}px`);
+		}
+	}
+	const count = hand.length;
+	const half = Math.max((count - 1) / 2, 1);
+	if (grid.style?.setProperty) {
+		grid.style.setProperty("--mulligan-count", String(count));
+	}
 	grid.innerHTML = "";
 	hand.forEach((cardId, index) => {
 		const cardEl = buildHandCard(
@@ -1975,6 +2381,12 @@ function updateMulliganModal(hand: string[], submitted: boolean, opponentReady: 
 		);
 		cardEl.draggable = false;
 		cardEl.ondragstart = null;
+		if (cardEl?.style?.setProperty) {
+			const offset = count > 1 ? (index - (count - 1) / 2) / half : 0;
+			cardEl.style.setProperty("--mulligan-order", String(index + 1));
+			cardEl.style.setProperty("--mulligan-angle", `${(offset * 8.5).toFixed(2)}deg`);
+			cardEl.style.setProperty("--mulligan-arc", `${(offset * offset * 16).toFixed(1)}px`);
+		}
 		grid.appendChild(cardEl);
 	});
 	modal.style.display = "flex";
@@ -3409,10 +3821,11 @@ function renderSideHand(containerId: "youHand" | "aiHand", cards: string[], sele
 			renderedIndex += 1;
 			continue;
 		}
-		const backCardEl = available.get(cardId)?.shift() || buildBackCard("ai");
+		const backSide: BattleSide = containerId === "youHand" ? "you" : "ai";
+		const backCardEl = available.get(cardId)?.shift() || buildBackCard(backSide);
 		backCardEl.dataset.cardId = cardId;
 		const image = backCardEl.querySelector<HTMLImageElement>(".slotCardImg");
-		if (image) setThumbnailSource(image, cardBackAssetForSide("ai"));
+		if (image) setThumbnailSource(image, cardBackAssetForSide(backSide));
 		nextCards.push(backCardEl);
 		if (newEntryFlags[renderedIndex]) animateEl(backCardEl, "anim-draw");
 		renderedIndex += 1;
@@ -4129,6 +4542,7 @@ function bindActiveMatchRoom() {
 		},
 		onCardPlayed: (msg) => {
 			diaryCardPlayed(msg);
+			flashPlayedCard(msg);
 			const side = sideFromServerSlot((msg?.slot || "") as "p1" | "p2");
 			if (!side) return;
 			if (String(msg?.lane || "") !== "field") return;
@@ -4157,6 +4571,7 @@ function bindActiveMatchRoom() {
 			scheduleMatchReconnect(code);
 		},
 		onLog: (name, msg) => {
+			handleDeckLogEvent(name, msg);
 			if (name === "ATTACK_RESOLVED") diaryAttackResolved(msg);
 			else if (name === "TURN_START") diaryTurnStart(msg);
 			else if (name === "EFFECT") diaryEffect(msg);
@@ -4203,6 +4618,8 @@ function bindActiveMatchRoom() {
 						justUntappedLeaderBySide[side] = false;
 					}, 260);
 					summonedBySide[side].clear();
+					playTurnSfx();
+					showTurnBanner(side === "you", isSpectator ? `Turno de ${String(msg?.turnSlot || "") === "p2" ? publicPlayerNames.p2 : publicPlayerNames.p1}` : undefined);
 				}
 			}
 			if (name === "ATTACK_RESOLVED") {
@@ -4213,7 +4630,11 @@ function bindActiveMatchRoom() {
 				if (msg?.attackerLeader === true || msg?.attacker === "leader" || attackerPos === -1) tappedLeaderBySide[side] = true;
 			}
 		},
-		onStateSync: (state) => {
+		onStateSync: function syncState(state) {
+			if (!bypassFlashDefer && String(state?.phase || "") === "IN_MATCH" && isCardFlashActive()) {
+				runAfterCardFlash(() => { bypassFlashDefer = true; try { syncState(state); } finally { bypassFlashDefer = false; } });
+				return;
+			}
 			if (String(state?.phase || "") === "FINISHED") isMatchFinished = true;
 			if (view.turnPhaseEl) view.turnPhaseEl.textContent = formatPhaseLabel(state?.game?.phase);
 			if (view.roomIdViewEl) view.roomIdViewEl.textContent = roomId ?? "—";
@@ -4237,6 +4658,9 @@ function bindActiveMatchRoom() {
 			const previousMyFieldHp = currentMyFieldHp.slice();
 			const previousMySupport = currentMySupport.slice();
 			const previousMyEnv = currentMyEnv;
+			const previousMyDeckLen = currentMyDeck.length;
+			const previousEnemyDeckLen = currentEnemyDeck.length;
+			const previousPhase = currentPhase;
 			const previousMyGrave = currentMyGrave.slice();
 			const previousMyBanished = currentMyBanished.slice();
 			const previousMyHand = previousHandCards.youHand.slice();
@@ -4246,6 +4670,7 @@ function bindActiveMatchRoom() {
 			const previousEnemyField = currentEnemyField.slice();
 			const previousEnemyFieldHp = currentEnemyFieldHp.slice();
 			const previousEnemySupport = currentEnemySupport.slice();
+			const previousEnemyEnv = currentEnemyEnv;
 			const previousEnemyGrave = currentEnemyGrave.slice();
 			const previousEnemyBanished = currentEnemyBanished.slice();
 			let boardTransferSnapshots = new Map<string, LaneTransferSnapshot[]>();
@@ -4351,11 +4776,18 @@ function bindActiveMatchRoom() {
 			const myTurn = !isSpectator && String(state?.game?.turnSlot || "") === slot;
 			isMatchFinished = String(state?.phase || "IN_MATCH") === "FINISHED";
 			const phase = String(state?.game?.phase || "");
+			const activeTurnSlot = String(state?.game?.turnSlot || "");
+			const showTurnGlow = !isMatchFinished && String(state?.phase || "IN_MATCH") === "IN_MATCH" && phase !== "MULLIGAN" && (activeTurnSlot === "p1" || activeTurnSlot === "p2");
+			document.getElementById("youArena")?.classList.toggle("is-active-turn", showTurnGlow && activeTurnSlot === slot);
+			document.getElementById("opArena")?.classList.toggle("is-active-turn", showTurnGlow && activeTurnSlot !== slot);
 			if (phase !== currentPhase) {
 				resetBoardAttackSelection();
 				cancelBoardAttackSelection();
 				animatePhaseChange(phase);
 			}
+			const mulliganOrigins = !isSpectator && currentPhase === "MULLIGAN" && phase !== "MULLIGAN"
+				? captureMulliganOrigins()
+				: null;
 			isMyTurn = myTurn;
 			currentPhase = phase;
 			syncInitiativeUi(state);
@@ -4388,13 +4820,15 @@ function bindActiveMatchRoom() {
 				if (view.selectedTargetEl) view.selectedTargetEl.textContent = "Líder inimigo";
 			}
 			renderHand(hand);
+			if (mulliganOrigins) triggerMulliganSwapIfNeeded(mulliganOrigins, hand);
+			else animateGameplayDeckDraws(previousPhase, phase, previousMyHand, hand, previousMyDeckLen, currentMyDeck.length, previousEnemyHand.length, enemyHandCount, previousEnemyDeckLen, currentEnemyDeck.length);
 			renderMyField(myField, myFieldHp);
 			renderMySupport(mySupport);
 			renderEnemyField(enemyField, enemyFieldHp);
 			renderEnemySupport(enemySupport);
 			refreshFieldChoice();
 			animateVisibleHandTransfers(myHandTransferSnapshots, "you", previousMyHand, hand, previousMyField, myField, previousMySupport, mySupport, previousMyEnv, currentMyEnv, previousMyGrave, currentMyGrave, previousMyBanished, currentMyBanished);
-			animateHiddenHandTransfers(enemyHandTransferSnapshots, "ai", previousEnemyHand, previousHandCards.aiHand, previousEnemyField, enemyField, previousEnemySupport, enemySupport, null, enemyEnv, previousEnemyGrave, currentEnemyGrave, previousEnemyBanished, currentEnemyBanished);
+			animateHiddenHandTransfers(enemyHandTransferSnapshots, "ai", previousEnemyHand, previousHandCards.aiHand, previousEnemyField, enemyField, previousEnemySupport, enemySupport, previousEnemyEnv, enemyEnv, previousEnemyGrave, currentEnemyGrave, previousEnemyBanished, currentEnemyBanished);
 			animateBoardPileTransfers(boardTransferSnapshots, "you-field", "you-support", previousMyField, myField, previousMySupport, mySupport, previousMyGrave, currentMyGrave, previousMyBanished, currentMyBanished, document.querySelector("#you-grave > .deckVisualCard:last-of-type") || document.getElementById("you-grave"), document.querySelector("#you-banished > .deckVisualCard:last-of-type") || document.getElementById("you-banished"));
 			animateBoardPileTransfers(boardTransferSnapshots, "ai-field", "ai-support", previousEnemyField, enemyField, previousEnemySupport, enemySupport, previousEnemyGrave, currentEnemyGrave, previousEnemyBanished, currentEnemyBanished, document.querySelector("#ai-grave > .deckVisualCard:last-of-type") || document.getElementById("ai-grave"), document.querySelector("#ai-banished > .deckVisualCard:last-of-type") || document.getElementById("ai-banished"));
 			animateFieldDamage("you", previousMyField, myField, previousMyFieldHp, myFieldHp);
@@ -4560,6 +4994,7 @@ async function joinMatch() {
 			},
 			onCardPlayed: (msg) => {
 				diaryCardPlayed(msg);
+				flashPlayedCard(msg);
 				const side = sideFromServerSlot((msg?.slot || "") as "p1" | "p2");
 				if (!side) return;
 				if (String(msg?.lane || "") !== "field") return;
@@ -4588,7 +5023,8 @@ async function joinMatch() {
 				scheduleMatchReconnect(code);
 			},
 			onLog: (name, msg) => {
-				if (name === "ATTACK_RESOLVED") diaryAttackResolved(msg);
+				handleDeckLogEvent(name, msg);
+			if (name === "ATTACK_RESOLVED") diaryAttackResolved(msg);
 				else if (name === "TURN_START") diaryTurnStart(msg);
 				else if (name === "EFFECT") diaryEffect(msg);
 				else if (name === "CHOICE_WAITING") {
@@ -4634,6 +5070,8 @@ async function joinMatch() {
 							justUntappedLeaderBySide[side] = false;
 						}, 260);
 						summonedBySide[side].clear();
+					playTurnSfx();
+					showTurnBanner(side === "you", isSpectator ? `Turno de ${String(msg?.turnSlot || "") === "p2" ? publicPlayerNames.p2 : publicPlayerNames.p1}` : undefined);
 					}
 				}
 				if (name === "ATTACK_RESOLVED") {
@@ -4644,7 +5082,11 @@ async function joinMatch() {
 					if (msg?.attackerLeader === true || msg?.attacker === "leader" || attackerPos === -1) tappedLeaderBySide[side] = true;
 				}
 			},
-			onStateSync: (state) => {
+			onStateSync: function syncState(state) {
+				if (!bypassFlashDefer && String(state?.phase || "") === "IN_MATCH" && isCardFlashActive()) {
+					runAfterCardFlash(() => { bypassFlashDefer = true; try { syncState(state); } finally { bypassFlashDefer = false; } });
+					return;
+				}
 				if (String(state?.phase || "") === "FINISHED") isMatchFinished = true;
 				if (view.turnPhaseEl) view.turnPhaseEl.textContent = formatPhaseLabel(state?.game?.phase);
 				if (view.roomIdViewEl) view.roomIdViewEl.textContent = roomId ?? "—";
@@ -4668,6 +5110,9 @@ async function joinMatch() {
 				const previousMyFieldHp = currentMyFieldHp.slice();
 				const previousMySupport = currentMySupport.slice();
 				const previousMyEnv = currentMyEnv;
+				const previousMyDeckLen = currentMyDeck.length;
+				const previousEnemyDeckLen = currentEnemyDeck.length;
+				const previousPhase = currentPhase;
 				const previousMyGrave = currentMyGrave.slice();
 				const previousMyBanished = currentMyBanished.slice();
 				const previousMyHand = previousHandCards.youHand.slice();
@@ -4677,6 +5122,7 @@ async function joinMatch() {
 				const previousEnemyField = currentEnemyField.slice();
 				const previousEnemyFieldHp = currentEnemyFieldHp.slice();
 				const previousEnemySupport = currentEnemySupport.slice();
+				const previousEnemyEnv = currentEnemyEnv;
 				const previousEnemyGrave = currentEnemyGrave.slice();
 				const previousEnemyBanished = currentEnemyBanished.slice();
 				let boardTransferSnapshots = new Map<string, LaneTransferSnapshot[]>();
@@ -4800,11 +5246,18 @@ async function joinMatch() {
 				const myTurn = !isSpectator && String(state?.game?.turnSlot || "") === slot;
 				isMatchFinished = String(state?.phase || "IN_MATCH") === "FINISHED";
 				const phase = String(state?.game?.phase || "");
+				const activeTurnSlot = String(state?.game?.turnSlot || "");
+				const showTurnGlow = !isMatchFinished && String(state?.phase || "IN_MATCH") === "IN_MATCH" && phase !== "MULLIGAN" && (activeTurnSlot === "p1" || activeTurnSlot === "p2");
+				document.getElementById("youArena")?.classList.toggle("is-active-turn", showTurnGlow && activeTurnSlot === slot);
+				document.getElementById("opArena")?.classList.toggle("is-active-turn", showTurnGlow && activeTurnSlot !== slot);
 				if (phase !== currentPhase) {
 					resetBoardAttackSelection();
 					cancelBoardAttackSelection();
 					animatePhaseChange(phase);
 				}
+				const mulliganOrigins = !isSpectator && currentPhase === "MULLIGAN" && phase !== "MULLIGAN"
+					? captureMulliganOrigins()
+					: null;
 				isMyTurn = myTurn;
 				currentPhase = phase;
 				syncInitiativeUi(state);
@@ -4847,6 +5300,8 @@ async function joinMatch() {
 					if (view.selectedTargetEl) view.selectedTargetEl.textContent = "Líder inimigo";
 				}
 				renderHand(hand);
+				if (mulliganOrigins) triggerMulliganSwapIfNeeded(mulliganOrigins, hand);
+				else animateGameplayDeckDraws(previousPhase, phase, previousMyHand, hand, previousMyDeckLen, currentMyDeck.length, previousEnemyHand.length, enemyHandCount, previousEnemyDeckLen, currentEnemyDeck.length);
 				renderMyField(myField, myFieldHp);
 				renderMySupport(mySupport);
 				renderEnemyField(enemyField, enemyFieldHp);
@@ -4877,7 +5332,7 @@ async function joinMatch() {
 					enemyField,
 					previousEnemySupport,
 					enemySupport,
-					null,
+					previousEnemyEnv,
 					enemyEnv,
 					previousEnemyGrave,
 					currentEnemyGrave,

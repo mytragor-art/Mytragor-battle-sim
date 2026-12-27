@@ -47,10 +47,12 @@
 	min-height: calc(36px / var(--center-scale));
 	max-height: none;
 	padding: calc(3px / var(--center-scale)) calc(8px / var(--center-scale));
-	border: 1px solid #706044;
-	border-radius: 6px;
-	background: #1b1d20;
-	box-shadow: 0 4px 12px rgba(0, 0, 0, .3);
+	border: 1px solid rgba(224, 191, 121, .42);
+	border-radius: 10px;
+	background: linear-gradient(180deg, rgba(26, 30, 42, .94), rgba(14, 17, 26, .96));
+	box-shadow:
+		inset 0 1px 0 rgba(255, 244, 214, .12),
+		0 6px 18px rgba(0, 0, 0, .42);
 }
 .gameRoom #phaseBar {
 	display: grid;
@@ -75,11 +77,13 @@
 	border: 0;
 	border-radius: 0;
 	background: none;
-	color: #aeb2ba;
+	color: #9ea5b3;
 	font: 600 calc(11px / var(--center-scale))/1.2 "Source Sans 3", sans-serif;
 	letter-spacing: 0;
+	white-space: nowrap;
 	transform: none;
 	box-shadow: none;
+	transition: color 180ms ease;
 }
 .gameRoom #phaseBar .phaseItem:not(:last-child)::after {
 	content: "";
@@ -88,23 +92,72 @@
 	left: calc(50% + 6px / var(--center-scale));
 	width: calc(100% - 12px / var(--center-scale));
 	height: 1px;
-	background: #555960;
+	background: rgba(160, 168, 184, .34);
 }
-.phaseNode { width: calc(6px / var(--center-scale)); height: calc(6px / var(--center-scale)); border: 1px solid #777c85; border-radius: 50%; background: #26292e; }
-.gameRoom #phaseBar .phaseItem.is-done { color: #d0be98; }
-.gameRoom #phaseBar .is-done .phaseNode, .gameRoom #phaseBar .is-done::after { background: #b79b64; border-color: #b79b64; }
-.gameRoom #phaseBar .phaseItem.is-active { color: #f2d79f; font-weight: 700; }
-.gameRoom #phaseBar .is-active .phaseNode { background: #e2c488; border-color: #f6e4c1; box-shadow: 0 0 0 calc(3px / var(--center-scale)) rgba(226, 196, 136, .16); }
+.phaseNode {
+	width: calc(6px / var(--center-scale));
+	height: calc(6px / var(--center-scale));
+	border: 1px solid rgba(176, 182, 194, .65);
+	border-radius: 50%;
+	background: #1c202a;
+	transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.gameRoom #phaseBar .phaseItem.is-done { color: #d8c296; }
+.gameRoom #phaseBar .is-done .phaseNode, .gameRoom #phaseBar .is-done::after { background: #b8985c; border-color: #c9a96c; }
+.gameRoom #phaseBar .phaseItem.is-active { color: #f6e0ad; font-weight: 700; text-shadow: 0 0 10px rgba(232, 198, 128, .28); }
+.gameRoom #phaseBar .is-active .phaseNode {
+	background: #e8c67c;
+	border-color: #fff2cc;
+	box-shadow: 0 0 0 calc(3px / var(--center-scale)) rgba(232, 198, 128, .22), 0 0 calc(8px / var(--center-scale)) rgba(232, 198, 128, .48);
+}
 .gameRoom .centerBar .phaseActions { justify-content: flex-end; gap: calc(6px / var(--center-scale)); }
 .gameRoom .centerBar .btn {
 	height: calc(30px / var(--center-scale));
 	min-height: calc(30px / var(--center-scale));
-	padding: 0 calc(8px / var(--center-scale));
+	padding: 0 calc(10px / var(--center-scale));
 	font: 700 calc(11px / var(--center-scale))/1.2 "Source Sans 3", sans-serif;
+	letter-spacing: .03em;
+	transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 140ms ease;
 }
-.gameRoom .centerBar #phaseActionBtn { width: calc(116px / var(--center-scale)); min-width: 0; border-radius: 6px; box-shadow: none; white-space: nowrap; font-size: calc(11px / var(--center-scale)); letter-spacing: 0; }
-.gameRoom .centerBar #phaseActionBtn:disabled { background: #303339; border-color: #555960; color: #aeb2ba; opacity: 1; }
-.gameRoom .centerBar #btnLeaderPower { display: inline-flex; align-items: center; justify-content: center; width: calc(120px / var(--center-scale)); white-space: nowrap; border-color: #8d7954; }
+.gameRoom .centerBar #phaseActionBtn {
+	width: calc(116px / var(--center-scale));
+	min-width: 0;
+	border-radius: 7px;
+	border: 1px solid rgba(238, 204, 132, .72);
+	background: linear-gradient(180deg, #ebd08c, #c99a44);
+	color: #1c1406;
+	box-shadow: inset 0 1px 0 rgba(255, 250, 232, .55), 0 3px 10px rgba(0, 0, 0, .32);
+	white-space: nowrap;
+	font-size: calc(11px / var(--center-scale));
+	letter-spacing: .03em;
+}
+.gameRoom .centerBar #phaseActionBtn:hover:not(:disabled) {
+	background: linear-gradient(180deg, #f5dda2, #d8aa54);
+	box-shadow: inset 0 1px 0 rgba(255, 252, 238, .7), 0 4px 12px rgba(224, 184, 96, .28);
+}
+.gameRoom .centerBar #phaseActionBtn:disabled {
+	background: linear-gradient(180deg, #2b2f38, #22262e);
+	border-color: rgba(130, 138, 152, .35);
+	color: #8f96a4;
+	box-shadow: none;
+	opacity: 1;
+}
+.gameRoom .centerBar #btnLeaderPower {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: calc(120px / var(--center-scale));
+	white-space: nowrap;
+	border-radius: 7px;
+	border-color: rgba(208, 174, 108, .58);
+	background: linear-gradient(180deg, rgba(44, 38, 26, .92), rgba(26, 22, 16, .96));
+	color: #f0dfb4;
+	box-shadow: inset 0 1px 0 rgba(255, 240, 200, .14);
+}
+.gameRoom .centerBar #btnLeaderPower:hover:not(:disabled) {
+	border-color: rgba(242, 212, 144, .88);
+	background: linear-gradient(180deg, rgba(64, 52, 32, .96), rgba(38, 31, 20, .98));
+}
 .gameRoom .centerBar .leaderPowerLabel { display: inline; }
 .phaseLabelCompact { display: none; }
 @media (max-width: 600px) {

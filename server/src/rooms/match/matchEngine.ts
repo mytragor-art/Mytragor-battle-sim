@@ -1502,6 +1502,7 @@ function triggerAutoEffects(
 					const moved = String(me.deck[currentTop] || "");
 					if (moved) {
 						moveDeckCardToBottom(me, currentTop);
+						broadcast("deck_action", { slot, kind: "bottom", source: "top", count: 1 });
 						broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: colocou ${moved} no fundo do deck.` });
 						return;
 					}
@@ -1784,6 +1785,7 @@ function triggerAutoEffects(
 				const deckCards = Array.from(me.deck as ArrayLike<string>);
 				deckCards.unshift(removed);
 				setDeckCards(me, deckCards);
+				broadcast("deck_action", { slot, kind: "bottom", source: "hand", count: 1 });
 				const drawn = drawCard(state, slot, 1, broadcast);
 				if (state.phase === "FINISHED") return;
 				broadcast("effect_log", { slot, cardId, effect, text: drawn > 0 ? `${cardId}: colocou ${removed} no fundo do baralho e comprou 1 carta.` : `${cardId}: colocou ${removed} no fundo do baralho.` });
@@ -2064,6 +2066,7 @@ function triggerAutoEffects(
 					const deckCards = Array.from(me.deck as ArrayLike<string>);
 					shuffle(deckCards);
 					setDeckCards(me, deckCards);
+					broadcast("deck_action", { slot, kind: "shuffle" });
 				}
 				broadcast("effect_log", { slot, cardId, effect, text: `${cardId}: buscou ${found} para a mão.` });
 			}
@@ -2305,7 +2308,11 @@ function triggerAutoEffects(
 		}));
 		const orderBottom = (showLast = false) => {
 			if (!top.length || (top.length === 1 && !showLast)) {
+				const placedBottom = bottom.length + top.length;
 				setDeckCards(me, [...bottom, ...top, ...deck]);
+				if (placedBottom > 0) {
+					broadcast("deck_action", { slot, kind: "bottom", source: "top", count: placedBottom });
+				}
 				return;
 			}
 			const choices = options();
@@ -2499,6 +2506,9 @@ function drawCard(state: MatchState, slot: Slot, amount: number = 1, broadcast?:
 		drawn += 1;
 	}
 	debugDeckState(`after-draw(${drawn}/${amount})`, slot, pg);
+	if (drawn > 0 && broadcast) {
+		broadcast("deck_action", { slot, kind: "draw", count: drawn });
+	}
 	if (drawn < amount && broadcast) {
 		handleDeckOutLoss(state, slot, broadcast);
 	}
@@ -2636,6 +2646,8 @@ export function resolveOpeningMulligans(
 		p2Hand: state.game.p2.hand.length,
 		p1Deck: state.game.p1.deck.length,
 		p2Deck: state.game.p2.deck.length,
+		p1Swapped: p1Selection.length,
+		p2Swapped: p2Selection.length,
 		seq: state.game.seq
 	});
 	const starterSlot: Slot = state.game.starterSlot === "p2" ? "p2" : "p1";

@@ -69,6 +69,13 @@ npm.cmd run dev:test
 
 Se nenhuma variável for definida, o cliente usa automaticamente o host atual com porta `2567`.
 
+### Capas do simulador
+
+As capas ficam em `client/public/bgambientes/pagina desktop.png` e
+`client/public/bgambientes/pagina mobile.png`. Substitua essas imagens em PNG
+mantendo os caminhos para preservar o enquadramento, as sobreposições e a
+troca responsiva já usados pelas páginas.
+
 ## Configuração do servidor
 
 O backend aceita:

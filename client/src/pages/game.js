@@ -1944,6 +1944,19 @@ function updateMulliganModal(hand, submitted, opponentReady) {
     counter.textContent = `${selectedCount} carta${selectedCount === 1 ? "" : "s"} selecionada${selectedCount === 1 ? "" : "s"}`;
     button.disabled = submitted;
     button.textContent = submitted ? "Aguardando oponente..." : (selectedCount > 0 ? `Trocar ${selectedCount} carta${selectedCount === 1 ? "" : "s"}` : "Manter mão");
+    const boardEl = document.getElementById("board");
+    if (boardEl && typeof boardEl.getBoundingClientRect === "function" && modal.style?.setProperty) {
+        const rect = boardEl.getBoundingClientRect();
+        const viewW = document.documentElement?.clientWidth || 0;
+        if (rect.width > 180 && viewW > 0) {
+            modal.style.setProperty("--board-center-offset-x", `${Math.round(rect.left + rect.width / 2 - viewW / 2)}px`);
+        }
+    }
+    const count = hand.length;
+    const half = Math.max((count - 1) / 2, 1);
+    if (grid.style?.setProperty) {
+        grid.style.setProperty("--mulligan-count", String(count));
+    }
     grid.innerHTML = "";
     hand.forEach((cardId, index) => {
         const cardEl = buildHandCard(cardId, mulliganSelectedIndexes.has(index), submitted ? undefined : () => {
@@ -1955,6 +1968,12 @@ function updateMulliganModal(hand, submitted, opponentReady) {
         }, { cardId, side: "you", lane: "hand", index });
         cardEl.draggable = false;
         cardEl.ondragstart = null;
+        if (cardEl?.style?.setProperty) {
+            const offset = count > 1 ? (index - (count - 1) / 2) / half : 0;
+            cardEl.style.setProperty("--mulligan-order", String(index + 1));
+            cardEl.style.setProperty("--mulligan-angle", `${(offset * 8.5).toFixed(2)}deg`);
+            cardEl.style.setProperty("--mulligan-arc", `${(offset * offset * 16).toFixed(1)}px`);
+        }
         grid.appendChild(cardEl);
     });
     modal.style.display = "flex";
@@ -3413,11 +3432,12 @@ function renderSideHand(containerId, cards, selectable) {
             renderedIndex += 1;
             continue;
         }
-        const backCardEl = available.get(cardId)?.shift() || buildBackCard("ai");
+        const backSide = containerId === "youHand" ? "you" : "ai";
+        const backCardEl = available.get(cardId)?.shift() || buildBackCard(backSide);
         backCardEl.dataset.cardId = cardId;
         const image = backCardEl.querySelector(".slotCardImg");
         if (image)
-            setThumbnailSource(image, cardBackAssetForSide("ai"));
+            setThumbnailSource(image, cardBackAssetForSide(backSide));
         nextCards.push(backCardEl);
         if (newEntryFlags[renderedIndex])
             animateEl(backCardEl, "anim-draw");
@@ -4296,6 +4316,7 @@ function bindActiveMatchRoom() {
             const previousEnemyField = currentEnemyField.slice();
             const previousEnemyFieldHp = currentEnemyFieldHp.slice();
             const previousEnemySupport = currentEnemySupport.slice();
+            const previousEnemyEnv = currentEnemyEnv;
             const previousEnemyGrave = currentEnemyGrave.slice();
             const previousEnemyBanished = currentEnemyBanished.slice();
             let boardTransferSnapshots = new Map();
@@ -4455,7 +4476,7 @@ function bindActiveMatchRoom() {
             renderEnemySupport(enemySupport);
             refreshFieldChoice();
             animateVisibleHandTransfers(myHandTransferSnapshots, "you", previousMyHand, hand, previousMyField, myField, previousMySupport, mySupport, previousMyEnv, currentMyEnv, previousMyGrave, currentMyGrave, previousMyBanished, currentMyBanished);
-            animateHiddenHandTransfers(enemyHandTransferSnapshots, "ai", previousEnemyHand, previousHandCards.aiHand, previousEnemyField, enemyField, previousEnemySupport, enemySupport, null, enemyEnv, previousEnemyGrave, currentEnemyGrave, previousEnemyBanished, currentEnemyBanished);
+            animateHiddenHandTransfers(enemyHandTransferSnapshots, "ai", previousEnemyHand, previousHandCards.aiHand, previousEnemyField, enemyField, previousEnemySupport, enemySupport, previousEnemyEnv, enemyEnv, previousEnemyGrave, currentEnemyGrave, previousEnemyBanished, currentEnemyBanished);
             animateBoardPileTransfers(boardTransferSnapshots, "you-field", "you-support", previousMyField, myField, previousMySupport, mySupport, previousMyGrave, currentMyGrave, previousMyBanished, currentMyBanished, document.querySelector("#you-grave > .deckVisualCard:last-of-type") || document.getElementById("you-grave"), document.querySelector("#you-banished > .deckVisualCard:last-of-type") || document.getElementById("you-banished"));
             animateBoardPileTransfers(boardTransferSnapshots, "ai-field", "ai-support", previousEnemyField, enemyField, previousEnemySupport, enemySupport, previousEnemyGrave, currentEnemyGrave, previousEnemyBanished, currentEnemyBanished, document.querySelector("#ai-grave > .deckVisualCard:last-of-type") || document.getElementById("ai-grave"), document.querySelector("#ai-banished > .deckVisualCard:last-of-type") || document.getElementById("ai-banished"));
             animateFieldDamage("you", previousMyField, myField, previousMyFieldHp, myFieldHp);
@@ -4771,6 +4792,7 @@ async function joinMatch() {
                 const previousEnemyField = currentEnemyField.slice();
                 const previousEnemyFieldHp = currentEnemyFieldHp.slice();
                 const previousEnemySupport = currentEnemySupport.slice();
+                const previousEnemyEnv = currentEnemyEnv;
                 const previousEnemyGrave = currentEnemyGrave.slice();
                 const previousEnemyBanished = currentEnemyBanished.slice();
                 let boardTransferSnapshots = new Map();
@@ -4941,7 +4963,7 @@ async function joinMatch() {
                 renderEnemySupport(enemySupport);
                 refreshFieldChoice();
                 animateVisibleHandTransfers(myHandTransferSnapshots, "you", previousMyHand, hand, previousMyField, myField, previousMySupport, mySupport, previousMyEnv, currentMyEnv, previousMyGrave, currentMyGrave, previousMyBanished, currentMyBanished);
-                animateHiddenHandTransfers(enemyHandTransferSnapshots, "ai", previousEnemyHand, previousHandCards.aiHand, previousEnemyField, enemyField, previousEnemySupport, enemySupport, null, enemyEnv, previousEnemyGrave, currentEnemyGrave, previousEnemyBanished, currentEnemyBanished);
+                animateHiddenHandTransfers(enemyHandTransferSnapshots, "ai", previousEnemyHand, previousHandCards.aiHand, previousEnemyField, enemyField, previousEnemySupport, enemySupport, previousEnemyEnv, enemyEnv, previousEnemyGrave, currentEnemyGrave, previousEnemyBanished, currentEnemyBanished);
                 animateBoardPileTransfers(boardTransferSnapshots, "you-field", "you-support", previousMyField, myField, previousMySupport, mySupport, previousMyGrave, currentMyGrave, previousMyBanished, currentMyBanished, document.querySelector("#you-grave > .deckVisualCard:last-of-type") || document.getElementById("you-grave"), document.querySelector("#you-banished > .deckVisualCard:last-of-type") || document.getElementById("you-banished"));
                 animateBoardPileTransfers(boardTransferSnapshots, "ai-field", "ai-support", previousEnemyField, enemyField, previousEnemySupport, enemySupport, previousEnemyGrave, currentEnemyGrave, previousEnemyBanished, currentEnemyBanished, document.querySelector("#ai-grave > .deckVisualCard:last-of-type") || document.getElementById("ai-grave"), document.querySelector("#ai-banished > .deckVisualCard:last-of-type") || document.getElementById("ai-banished"));
                 animateFieldDamage("you", previousMyField, myField, previousMyFieldHp, myFieldHp);

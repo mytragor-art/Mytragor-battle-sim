@@ -59,6 +59,7 @@ export function bindMatchHandlers(room, handlers) {
     room.onMessage("phase_changed", (msg) => handlers.onLog?.("PHASE_CHANGED", msg));
     room.onMessage("turn_start", (msg) => handlers.onLog?.("TURN_START", msg));
     room.onMessage("mulligan_resolved", (msg) => handlers.onLog?.("MULLIGAN_RESOLVED", msg));
+    room.onMessage("deck_action", (msg) => handlers.onLog?.("DECK_ACTION", msg));
     room.onMessage("attack_resolved", (msg) => {
         handlers.presentation?.event("attack_resolved", msg);
         handlers.onLog?.("ATTACK_RESOLVED", msg);

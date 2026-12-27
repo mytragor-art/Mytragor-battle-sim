@@ -13,7 +13,7 @@ type Attack = {
 	originalTargetName: string;
 	redirected: boolean;
 };
-type Result = { cancelled: boolean; text: string };
+type Result = { cancelled: boolean; text: string; damage?: number };
 type Entry = {
 	attack: Attack;
 	redirect: Attack | null;
@@ -76,12 +76,14 @@ export function createCombatPresentation(resolveElement: (slot: Slot, pos: numbe
 	marker.setAttribute("orient", "auto");
 	const head = document.createElementNS(ns, "path");
 	head.setAttribute("d", "M 1 1 L 11 6 L 1 11 Z");
-	head.setAttribute("fill", "#ffad87");
+	head.setAttribute("fill", "#efc28c");
 	marker.append(head);
 	defs.append(marker);
+	const halo = document.createElementNS(ns, "path");
+	halo.classList.add("combatAttackHalo");
 	const path = document.createElementNS(ns, "path");
 	path.classList.add("combatAttackPath");
-	svg.append(defs, path);
+	svg.append(defs, halo, path);
 	svg.style.display = "none";
 	document.body.append(svg, notice);
 
@@ -118,12 +120,38 @@ export function createCombatPresentation(resolveElement: (slot: Slot, pos: numbe
 		if (from && to) {
 			const a = from.getBoundingClientRect();
 			const b = to.getBoundingClientRect();
-			path.setAttribute("d", buildCurve(a.left + a.width / 2, a.top + a.height / 2, b.left + b.width / 2, b.top + b.height / 2));
+			const d = buildCurve(a.left + a.width / 2, a.top + a.height / 2, b.left + b.width / 2, b.top + b.height / 2);
+			halo.setAttribute("d", d);
+			path.setAttribute("d", d);
 			svg.style.display = "block";
 		} else {
 			svg.style.display = "none";
 		}
 		frame = window.requestAnimationFrame(draw);
+	}
+
+	function spawnDamagePop(target: HTMLElement | null, damage: number) {
+		if (!target || damage <= 0) return;
+		target.classList.remove("anim-damage");
+		void target.offsetWidth;
+		target.classList.add("anim-damage");
+		const rect = target.getBoundingClientRect();
+		if (rect.width <= 0 || rect.height <= 0) return;
+		const pop = document.createElement("div");
+		pop.className = "combatDamagePop";
+		pop.setAttribute("aria-hidden", "true");
+		pop.textContent = `-${damage}`;
+		pop.style.left = `${rect.left + rect.width / 2}px`;
+		pop.style.top = `${rect.top + rect.height / 2}px`;
+		document.body.appendChild(pop);
+		let cleanupTimer = 0;
+		const cleanup = () => {
+			window.clearTimeout(cleanupTimer);
+			target.classList.remove("anim-damage");
+			pop.remove();
+		};
+		pop.addEventListener("animationend", cleanup, { once: true });
+		cleanupTimer = window.setTimeout(cleanup, RESULT_MS);
 	}
 
 	function flushState() {
@@ -188,6 +216,9 @@ export function createCombatPresentation(resolveElement: (slot: Slot, pos: numbe
 			notice.dataset.stage = current.result.cancelled ? "cancelled" : "resolved";
 			badge.textContent = current.result.cancelled ? "Ataque negado" : "Resultado";
 			text.textContent = `${current.attack.attackerName} → ${current.attack.targetName}: ${current.result.text}`;
+			if (!current.result.cancelled && (current.result.damage || 0) > 0) {
+				spawnDamagePop(to, current.result.damage || 0);
+			}
 			flushState();
 			timer = window.setTimeout(() => {
 				if (current) completed.add(current.attack.attackId);
@@ -220,10 +251,12 @@ export function createCombatPresentation(resolveElement: (slot: Slot, pos: numbe
 		if (name === "attack_resolved" || name === "attack_cancelled") {
 			entry.holdState = true;
 			const data = payload as Record<string, unknown>;
+			const damage = name === "attack_resolved" && data.hit !== false ? Math.max(0, Number(data.damage || 0)) : 0;
 			entry.result = {
 				cancelled: name === "attack_cancelled",
+				damage,
 				text: name === "attack_cancelled" ? String(data.reason || "Ataque cancelado.")
-					: data.hit === false ? "Não causou dano." : `${Number(data.damage || 0)} de dano.`
+					: data.hit === false ? "Não causou dano." : `${damage} de dano.`
 			};
 		}
 		if (!current) startNext();
