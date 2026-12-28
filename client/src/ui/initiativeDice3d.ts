@@ -82,22 +82,7 @@ let cachedGeometry: BuiltD20Geometry | null = null;
 let cachedNumberAtlas: THREE.CanvasTexture | null = null;
 let cachedGlowTexture: THREE.CanvasTexture | null = null;
 let cachedShadowTexture: THREE.CanvasTexture | null = null;
-let webglSupported: boolean | null = null;
-
-function canUseWebGL(): boolean {
-	if (webglSupported !== null) return webglSupported;
-	if (typeof window === "undefined" || typeof document === "undefined") {
-		webglSupported = false;
-		return false;
-	}
-	try {
-		const probe = document.createElement("canvas");
-		webglSupported = !!(probe.getContext("webgl2") || probe.getContext("webgl"));
-	} catch {
-		webglSupported = false;
-	}
-	return webglSupported;
-}
+let webglFailed = false;
 
 function getNumberAtlasTexture(maxAnisotropy = 4): THREE.CanvasTexture {
 	if (cachedNumberAtlas) return cachedNumberAtlas;
@@ -411,7 +396,7 @@ class TabletopDieActor {
 	private throwStartAt = 0;
 	private rippleStartAt = -1;
 	private bounceStage = 0;
-	private spreadX = 1.35;
+	private flightScale = 1;
 
 	private readonly startPos = new THREE.Vector3();
 	private readonly landPos = new THREE.Vector3();
@@ -577,10 +562,10 @@ class TabletopDieActor {
 		this.applyPalette();
 	}
 
-	updateLayout(spreadX: number): void {
-		this.spreadX = spreadX;
-		this.hoverPos.set(this.sideSign * spreadX * 1.45, this.sideSign * 5.3, 2.05);
-		this.startPos.set(this.sideSign * spreadX * 2.55, this.sideSign * 11.4, 6.0);
+	updateLayout(spreadX: number, flightScale = 1): void {
+		this.flightScale = flightScale;
+		this.hoverPos.set(this.sideSign * spreadX * 1.45, this.sideSign * 5.3 * flightScale, 2.05);
+		this.startPos.set(this.sideSign * spreadX * (1.32 + 1.23 * flightScale), this.sideSign * 11.4 * flightScale, 6.0);
 		this.landPos.set(this.sideSign * spreadX * 1.32, this.sideSign * 0.38, Z_REST);
 	}
 
@@ -710,7 +695,7 @@ class TabletopDieActor {
 			const curveDeflect = Math.sin(t * Math.PI) * 0.52 * -this.sideSign;
 			const x = this.startPos.x + (this.landPos.x - this.startPos.x) * moveEase + curveDeflect;
 			const y = this.startPos.y + (this.landPos.y - this.startPos.y) * moveEase;
-			const z = computeThrowHeight(t);
+			const z = Z_REST + (computeThrowHeight(t) - Z_REST) * this.flightScale;
 			this.group.position.set(x, y, z);
 
 			if (t >= 0.24 && this.bounceStage < 1) {
@@ -798,7 +783,7 @@ class TabletopDiceStage {
 	private lastFrameAt = 0;
 	onSettleChange: (() => void) | null = null;
 
-	constructor(modal: HTMLElement) {
+	constructor(modal: HTMLElement, onContextLost: () => void) {
 		this.modal = modal;
 		this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
 		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -808,13 +793,12 @@ class TabletopDiceStage {
 		const canvas = this.renderer.domElement;
 		canvas.className = "initiativeTableCanvas";
 		canvas.setAttribute("aria-hidden", "true");
-		modal.insertBefore(canvas, modal.firstChild);
-		modal.setAttribute("data-table-3d", "ready");
 
 		this.scene = new THREE.Scene();
 		this.scene.environment = createStudioEnvironment(this.renderer);
 
-		this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 45);
+		// Portrait framing pulls the camera back to about 49 units from the table.
+		this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 70);
 		this.camera.up.set(0, 0, 1);
 
 		const ambient = new THREE.AmbientLight(0xffffff, 0.68);
@@ -834,11 +818,23 @@ class TabletopDiceStage {
 		this.oppActor = new TabletopDieActor(1, this.scene, built, atlas);
 
 		this.resizeIfNeeded();
+		canvas.addEventListener("webglcontextlost", () => {
+			console.warn("Contexto WebGL dos dados de iniciativa perdido; usando dados SVG.");
+			canvas.remove();
+			modal.removeAttribute("data-table-3d");
+			modal.querySelectorAll("[data-d20-3d]").forEach(el => el.removeAttribute("data-d20-3d"));
+			onContextLost();
+			this.onSettleChange?.();
+		}, { once: true });
+		modal.insertBefore(canvas, modal.firstChild);
+		modal.setAttribute("data-table-3d", "ready");
 	}
 
 	private lastOffsetX = Number.NaN;
+	private lastWidth = 0;
+	private lastHeight = 0;
 
-	private updateCameraForAspect(aspect: number, fullW: number, fullH: number, offsetX: number): void {
+	private updateCameraForAspect(aspect: number, fullW: number, fullH: number, offsetX: number, compact: boolean): void {
 		const pullBack = aspect < 0.88 ? Math.min(1.55, 0.88 / Math.max(0.44, aspect)) : 1;
 		this.camera.position.set(0, -14.8 * pullBack, 27.6 * pullBack);
 		this.camera.up.set(0, 0, 1);
@@ -855,29 +851,27 @@ class TabletopDiceStage {
 		this.camUp.crossVectors(right, forward).normalize();
 
 		const spreadX = Math.min(2.35, Math.max(1.35, aspect * 1.65));
-		this.youActor.updateLayout(spreadX);
-		this.oppActor.updateLayout(spreadX);
+		const flightScale = compact ? 0.65 : 1;
+		this.youActor.updateLayout(spreadX, flightScale);
+		this.oppActor.updateLayout(spreadX, flightScale);
 	}
 
 	resizeIfNeeded(): void {
-		const w = Math.max(240, Math.round(this.modal.clientWidth || window.innerWidth || 1024));
-		const h = Math.max(240, Math.round(this.modal.clientHeight || window.innerHeight || 768));
-		const boardRect = document.getElementById("board")?.getBoundingClientRect();
+		const w = this.modal.clientWidth;
+		const h = this.modal.clientHeight;
+		if (!w || !h) return;
+		const compact = w <= 980;
+		const boardRect = compact ? null : document.getElementById("board")?.getBoundingClientRect();
 		const offsetX = boardRect && boardRect.width > 180 ? Math.round(boardRect.left + boardRect.width / 2 - w / 2) : 0;
-		const canvas = this.renderer.domElement;
-		const aspect = w / h;
-		if (
-			canvas.clientWidth !== w
-			|| canvas.clientHeight !== h
-			|| Math.abs(this.camera.aspect - aspect) > 0.001
-			|| offsetX !== this.lastOffsetX
-		) {
-			this.lastOffsetX = offsetX;
-			this.modal.style.setProperty("--board-center-offset-x", `${offsetX}px`);
-			this.camera.aspect = aspect;
-			this.renderer.setSize(w, h, false);
-			this.updateCameraForAspect(aspect, w, h, offsetX);
-		}
+		if (w === this.lastWidth && h === this.lastHeight && offsetX === this.lastOffsetX) return;
+
+		this.lastWidth = w;
+		this.lastHeight = h;
+		this.lastOffsetX = offsetX;
+		this.modal.style.setProperty("--board-center-offset-x", `${offsetX}px`);
+		this.camera.aspect = w / h;
+		this.renderer.setSize(w, h, false);
+		this.updateCameraForAspect(w / h, w, h, offsetX, compact);
 	}
 
 	sync(
@@ -917,6 +911,12 @@ let activeStage: TabletopDiceStage | null = null;
 let rafHandle = 0;
 let running = false;
 
+function stopDiceLoop(): void {
+	running = false;
+	if (rafHandle) window.cancelAnimationFrame(rafHandle);
+	rafHandle = 0;
+}
+
 function runLoop(now: number): void {
 	if (!running || !activeStage) {
 		rafHandle = 0;
@@ -939,7 +939,7 @@ export function resolveDieFiliation(rawSource: string): DieFiliation {
 }
 
 export function getInitiativeDiceSettledState(myRoll: number, oppRoll: number): { mySettled: boolean; oppSettled: boolean } {
-	if (!activeStage || !canUseWebGL()) {
+	if (!activeStage || webglFailed) {
 		return { mySettled: myRoll > 0, oppSettled: oppRoll > 0 };
 	}
 	return activeStage.settledFlags();
@@ -954,22 +954,22 @@ export function syncInitiativeDice3D(
 	onSettleChange?: () => void
 ): void {
 	if (!active) {
-		running = false;
-		if (rafHandle) {
-			window.cancelAnimationFrame(rafHandle);
-			rafHandle = 0;
-		}
+		stopDiceLoop();
 		return;
 	}
-	if (!canUseWebGL()) return;
+	if (webglFailed) return;
 	const modal = (youEl?.closest("#initiativeModal") || document.getElementById("initiativeModal")) as HTMLElement | null;
 	if (!modal) return;
 
 	if (!activeStage) {
 		try {
-			activeStage = new TabletopDiceStage(modal);
-		} catch {
-			webglSupported = false;
+			activeStage = new TabletopDiceStage(modal, () => {
+				webglFailed = true;
+				stopDiceLoop();
+			});
+		} catch (error) {
+			console.warn("Não foi possível iniciar os dados 3D; usando dados SVG.", error);
+			webglFailed = true;
 			return;
 		}
 	}

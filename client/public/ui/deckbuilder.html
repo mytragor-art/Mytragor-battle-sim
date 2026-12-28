@@ -1005,12 +1005,12 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      z-index: 9999;
+      z-index: 10010;
     }
 
     .modalBox {
       width: min(980px, 96vw);
-      max-height: 90vh;
+      max-height: 90dvh;
       overflow-y: auto;
       background: #0b1220;
       border: 1px solid rgba(250,204,21,.12);
@@ -1240,9 +1240,15 @@
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px;
+      flex: 1 1 auto;
+      min-height: 0;
+      align-content: start;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     .fragment-modal-card {
+      min-width: 0;
       border: 1px solid rgba(255,255,255,.1);
       border-radius: 9px;
       padding: 6px;
@@ -1251,11 +1257,44 @@
       cursor: pointer;
       text-align: center;
       font-size: 11px;
+      touch-action: manipulation;
     }
 
     .fragment-modal-card.selected {
       border-color: rgba(250,204,21,.7);
       box-shadow: 0 0 0 1px rgba(250,204,21,.25) inset;
+    }
+
+    .fragment-picker-title {
+      margin: 0 0 6px;
+      color: var(--gold-a);
+    }
+
+    .fragment-picker-instructions {
+      margin: 0;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+
+    .fragment-picker-status {
+      min-height: 1.3em;
+      margin: 6px 0 0;
+      color: #fde68a;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .fragment-picker-actions {
+      position: sticky;
+      bottom: 0;
+      display: flex;
+      flex: 0 0 auto;
+      justify-content: flex-end;
+      gap: 8px;
+      margin: 8px -14px -14px;
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      border-top: 1px solid rgba(250,204,21,.18);
+      background: #0b1220;
     }
 
     .fragment-modal-card img {
@@ -1270,6 +1309,52 @@
     @media (max-width: 520px) {
       .fragment-modal-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 980px) and (pointer: coarse), (max-width: 980px) and (any-pointer: coarse) {
+      .modalOverlay.fragmentPickerOverlay {
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          max(8px, env(safe-area-inset-bottom))
+          max(8px, env(safe-area-inset-left));
+      }
+
+      .fragmentPickerBox {
+        display: flex;
+        flex-direction: column;
+        width: min(620px, 94vw);
+        max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        overflow: hidden;
+        padding: 12px;
+        overscroll-behavior: contain;
+      }
+
+      .fragmentPickerBox .fragment-modal-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .fragmentPickerBox .fragment-modal-card {
+        padding: 5px;
+        font-size: 12px;
+      }
+
+      .fragmentPickerBox .fragment-modal-card img {
+        height: clamp(48px, 13dvh, 76px);
+        aspect-ratio: auto;
+        object-fit: contain;
+        margin-bottom: 3px;
+      }
+
+      .fragmentPickerBox .fragment-picker-actions {
+        margin: 8px -12px -12px;
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      }
+
+      .fragmentPickerBox .fragment-picker-actions .btn {
+        min-height: 44px;
       }
     }
 
@@ -3189,16 +3274,16 @@
     function showFragmentPickModal() {
       return new Promise((resolve) => {
         const overlay = document.createElement('div');
-        overlay.className = 'modalOverlay';
+        overlay.className = 'modalOverlay fragmentPickerOverlay';
 
         const box = document.createElement('div');
-        box.className = 'modalBox';
-        box.style.width = 'min(620px, 94vw)';
+        box.className = 'modalBox fragmentPickerBox';
         box.innerHTML = `
-          <h3 style="margin:0 0 6px;color:var(--gold-a);">Escolha seu Fragmento</h3>
-          <p style="margin:0 0 12px;color:#cbd5e1;line-height:1.45;">Somente visual. O fragmento não altera nada em jogo.</p>
+          <h3 class="fragment-picker-title">Última etapa: escolha um fragmento</h3>
+          <p class="fragment-picker-instructions">Escolha uma opção abaixo. Depois, toque em Continuar para concluir o salvamento. O fragmento é apenas visual.</p>
+          <p class="fragment-picker-status" id="fragmentPickerStatus" role="status" aria-live="polite">Selecione um fragmento.</p>
           <div class="fragment-modal-grid" id="fragmentModalGrid"></div>
-          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+          <div class="fragment-picker-actions">
             <button type="button" class="btn ghost" id="fragmentCancel">Cancelar</button>
             <button type="button" class="btn" id="fragmentContinue" disabled>Continuar</button>
           </div>
@@ -3218,16 +3303,23 @@
         };
 
         const grid = box.querySelector('#fragmentModalGrid');
+        const status = box.querySelector('#fragmentPickerStatus');
         const continueButton = box.querySelector('#fragmentContinue');
         FRAG_OPTIONS.forEach(option => {
           const tile = document.createElement('button');
           tile.type = 'button';
           tile.className = 'fragment-modal-card' + (selectedImg === option.img ? ' selected' : '');
+          tile.setAttribute('aria-pressed', selectedImg === option.img ? 'true' : 'false');
           tile.innerHTML = `<img src="${resolveImg(option.img)}" alt="Fragmento ${option.label}"><div>${option.label}</div>`;
           tile.onclick = () => {
             selectedImg = option.img;
-            grid.querySelectorAll('.fragment-modal-card').forEach(item => item.classList.remove('selected'));
+            grid.querySelectorAll('.fragment-modal-card').forEach(item => {
+              item.classList.remove('selected');
+              item.setAttribute('aria-pressed', 'false');
+            });
             tile.classList.add('selected');
+            tile.setAttribute('aria-pressed', 'true');
+            status.textContent = `Selecionado: ${option.label}. Toque em Continuar para salvar.`;
             continueButton.disabled = false;
           };
           attachGridThumb(tile.querySelector('img'), option.img);
@@ -3235,6 +3327,10 @@
         });
 
         continueButton.disabled = !selectedImg;
+        const selectedOption = FRAG_OPTIONS.find(option => option.img === selectedImg);
+        if (selectedOption) {
+          status.textContent = `Selecionado: ${selectedOption.label}. Toque em Continuar para salvar.`;
+        }
         continueButton.onclick = () => close(selectedImg);
         box.querySelector('#fragmentCancel').onclick = () => close({ cancel: true });
         overlay.addEventListener('click', event => {
@@ -3291,10 +3387,16 @@
       });
     }
 
-    btnSalvar.onclick = async function () {
+    async function saveDeck() {
       if (!editorReady) return;
       if (window.MytragorAccount.userId !== editorOwner) {
         alert('A conta mudou. Copie o codigo ou a lista para preservar suas alteracoes e reabra o editor na conta correta.');
+        return;
+      }
+
+      if (!deckNameInput.value.trim()) {
+        toggleMobileDeckDrawer(true);
+        deckNameInput.focus();
         return;
       }
 
@@ -3304,12 +3406,6 @@
         if (!fragmentChoice) return;
         chosenFragImg = fragmentChoice;
         saveFragmentConfirmed = true;
-      }
-
-      if (!deckNameInput.value.trim()) {
-        toggleMobileDeckDrawer(true);
-        deckNameInput.focus();
-        return;
       }
 
       let payload = buildDeckPayload(editSession && editSession.mode === 'edit' ? editSession.deck : null);
@@ -3348,7 +3444,9 @@
       updateEditModeUi();
       alert(`Baralho salvo${editorOwner ? ' e confirmado na conta' : ' neste navegador'}: ${payload.deckName}`);
       saveFragmentConfirmed = false;
-    };
+    }
+
+    btnSalvar.onclick = saveDeck;
 
     btnAccessories.onclick = function () {
       showAccessoriesModal();
@@ -3398,7 +3496,7 @@
     mobileDeckLeader.onclick = () => toggleMobileDeckDrawer();
     mobileDeckCount.onclick = () => toggleMobileDeckDrawer();
     mobileDeckAccessories.onclick = () => showAccessoriesModal();
-    mobileDeckSave.onclick = () => btnSalvar.click();
+    mobileDeckSave.onclick = saveDeck;
     mobileDeckPlay.onclick = () => btnPlay.click();
     mobileDecks.onclick = () => btnVerDecks.click();
 

@@ -13,6 +13,9 @@ veja [configuração, migração segura e checklist de validação](supabase/REA
 Cadastro exige apelido exclusivo, ignorando caixa, acentos e espaços extras.
 Cada conta pode guardar até 15 baralhos na nuvem; o limite não se aplica ao modo local.
 Sem Supabase, o teste local mostra **Modo visitante** e guarda baralhos no navegador.
+No celular, toque em **Salvar** na barra inferior. Se faltar o nome, o montador abre o campo para
+preenchimento; depois de nomear o baralho, toque em **Salvar** novamente. Se aparecer a escolha de
+fragmento, selecione uma opção e toque em **Continuar** para concluir o salvamento.
 **Contas indisponíveis** indica falha na consulta; **Contas: em breve** indica
 que o banco confirmou que o acesso ainda não está liberado.
 
@@ -253,6 +256,9 @@ Validação: `npm.cmd --prefix server run build`, seguida de
 `npm.cmd --prefix client run smoke:interpor-combat`.
 
 ## Apresentação do campo
+
+No celular, os D20 da iniciativa rolam em uma área centralizada na tela, tanto em pé quanto deitado.
+Se o 3D estiver indisponível, os dados aparecem em SVG com os mesmos resultados.
 
 Os campos são espelhados verticalmente: aliados e Escolhidos ficam frente a frente, perto do centro,
 e os fragmentos nas bordas externas (os do oponente no alto, os seus embaixo). Os fragmentos mantêm
