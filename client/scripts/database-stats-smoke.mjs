@@ -282,6 +282,9 @@ try {
 		if (state.initiativeStatus === "ROLLING" && !state.p1InitiativeRoll) room.send("roll_initiative");
 		if (state.initiativeStatus === "CHOOSING") room.send("choose_starter", { starterSlot: "p1" });
 	});
+	if (room.state.phase === "INITIATIVE" && room.state.initiativeStatus === "ROLLING" && !room.state.p1InitiativeRoll) {
+		room.send("roll_initiative");
+	}
 	await until(() => room.state.game?.phase === "MULLIGAN", "actual room opening");
 	room.send("concede");
 	await until(() => room.state.phase === "FINISHED", "engine concession");
