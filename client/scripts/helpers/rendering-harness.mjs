@@ -81,7 +81,7 @@ export class Element {
 export async function createRenderingHarness(extension, options = {}, cards = {}) {
   const source = await readFile(new URL(`../../src/pages/game.${extension}`, import.meta.url), 'utf8');
   const parsed = ts.createSourceFile(`game.${extension}`, source, ts.ScriptTarget.Latest, true);
-  const names = ['normalizeKind', 'getCardKind', 'getFirstEmptyFieldPos', 'canHighlightHandCard',
+  const names = ['normalizeKind', 'getCardKind', 'laneForCard', 'tryPlayCard', 'getFirstEmptyFieldPos', 'canHighlightHandCard',
     'asAssetPath', 'asThumbnailAssetPath', 'setThumbnailSource', 'buildHandCard', 'reconcileChildren',
     'syncBoardCard', 'renderSideHand', 'renderLane', 'renderLeaderSlot', 'renderEnvSlot',
     'renderDeckSlot', 'renderVisiblePileSlot', 'renderFragments', 'renderPileModal', 'pileLabel'];
@@ -105,11 +105,10 @@ export async function createRenderingHarness(extension, options = {}, cards = {}
       const ASSET_CACHE_VERSION = 'test', CARD_BACK_ASSET = 'back.png';
       const previousHandCards = {}, previousLaneCards = {};
       const fieldChoices = { active: false }, view = {};
-      const room = null;
+      const room = options.room ?? null;
       const cardBackAssetForSide = side => options.sleeves?.[side] || 'back.png';
       const setInspector = target => calls.inspect.push(target);
       const setHoveredInspector = target => calls.hovered.push(target);
-      const tryPlayCard = id => calls.clicks.push(id);
       const queueHandStackLayout = id => calls.layouts.push(id);
       const animateEl = (element, name) => { calls.animations.push({ element, name }); element.classList.add(name); };
       const getNewHandEntryFlags = (entries, previous) => {
@@ -164,7 +163,6 @@ export async function createRenderingHarness(extension, options = {}, cards = {}
       const getFieldBloodMarksForSide = () => options.blood || 0;
       const getFieldVitalMarksForSide = () => options.vital || 0;
       const getSupportCounterForSide = () => options.counter || 0;
-      const laneForCard = id => cards[id]?.kind === 'env' ? 'env' : 'field';
       const bindAttackTargetHover = () => {};
       const selectedAttackerPos = null;
       let currentMyLeaderTapped = false, currentEnemyLeaderTapped = false;

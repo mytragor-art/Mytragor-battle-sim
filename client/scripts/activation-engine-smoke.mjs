@@ -277,6 +277,24 @@ for (const slot of ['p1', 'p2']) {
   test.run();
   assert.equal(draws(), 3, 'Draw is available again on the next own turn');
 
+  for (const vacancy of [0, 2, 4]) {
+    const tokens = fixture('Ajuda do Povo', slot);
+    const player = tokens.state.game[slot];
+    for (let pos = 0; pos < 5; pos++) {
+      if (pos === vacancy) continue;
+      player.field[pos] = 'Batedor Kobold';
+      player.fieldHp[pos] = 2;
+    }
+    const expected = Array.from(player.field);
+    expected[vacancy] = 'Cidadãos Unidos';
+    tokens.run();
+    const resolved = tokens.state.game[slot];
+    assert.deepEqual(Array.from(resolved.field), expected);
+    assert.equal(resolved.fragments, 3);
+    assert.deepEqual(Array.from(resolved.grave), [tokens.cardId]);
+    assert.deepEqual([...tokens.summoned[slot]], [vacancy]);
+  }
+
   for (const full of [false, true]) {
     const tokens = fixture('Ajuda do Povo', slot);
     tokens.state.game[slot].leaderId = 'Valbrak, O Mago Popular';

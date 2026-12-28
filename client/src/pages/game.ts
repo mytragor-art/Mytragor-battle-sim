@@ -3687,7 +3687,7 @@ function tryPlayCard(cardId: string, targetPos?: number): void {
 	if (!cardId) return;
 	const cardKind = getCardKind(cardId);
 	const lane = laneForCard(cardId);
-	if (lane === "env") {
+	if (lane === "env" || cardKind === "spell") {
 		room.send("play_card", { cardId, cardKind });
 		return;
 	}
@@ -3918,18 +3918,20 @@ function renderLane(zoneId: "you-field" | "ai-field" | "you-support" | "ai-suppo
 		slotEl.ondrop = null;
 		if (zoneId === "you-field" || zoneId === "you-support") {
 			const dropLane: "field" | "support" = zoneId === "you-field" ? "field" : "support";
+			const acceptsDrop = (id: string) => laneForCard(id) === dropLane
+				|| (dropLane === "field" && !cards[index] && resolveCard(id)?.effect === "ajuda_do_povo");
 			slotEl.ondragenter = (event) => {
 				event.preventDefault();
 				if (!isMyTurn || currentPhase !== "PREP") return;
 				const draggedCardId = event.dataTransfer?.getData("text/plain") || selectedHandCardId || "";
-				if (!draggedCardId || laneForCard(draggedCardId) !== dropLane) return;
+				if (!draggedCardId || !acceptsDrop(draggedCardId)) return;
 				slotEl.classList.add("dropTarget");
 			};
 			slotEl.ondragover = (event) => {
 				event.preventDefault();
 				if (!isMyTurn || currentPhase !== "PREP") return;
 				const draggedCardId = event.dataTransfer?.getData("text/plain") || selectedHandCardId || "";
-				if (!draggedCardId || laneForCard(draggedCardId) !== dropLane) return;
+				if (!draggedCardId || !acceptsDrop(draggedCardId)) return;
 				slotEl.classList.add("dropTarget");
 			};
 			slotEl.ondragleave = () => slotEl.classList.remove("dropTarget");
@@ -3940,7 +3942,7 @@ function renderLane(zoneId: "you-field" | "ai-field" | "you-support" | "ai-suppo
 				if (cards[index]) return;
 				const draggedCardId = event.dataTransfer?.getData("text/plain") || selectedHandCardId || "";
 				if (!draggedCardId) return;
-				if (laneForCard(draggedCardId) !== dropLane) return;
+				if (!acceptsDrop(draggedCardId)) return;
 				selectedHandCardId = draggedCardId;
 				if (view.selectedCardEl) view.selectedCardEl.textContent = selectedHandCardId;
 				tryPlayCard(draggedCardId, index);

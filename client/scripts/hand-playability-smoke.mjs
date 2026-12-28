@@ -6,6 +6,7 @@ const cards = {
   ally3: { kind: 'aliado', cost: 3 },
   ally6: { kind: 'ally', cost: 6 },
   spell2: { kind: 'magia', cost: 2 },
+  'Ajuda do Povo': { kind: 'spell', cost: 3, effect: 'ajuda_do_povo' },
   equip2: { kind: 'equipamento', cost: 2 },
   env2: { kind: 'ambiente', cost: 2 },
   free: { kind: 'spell', cost: 0 },
@@ -73,5 +74,24 @@ for (const extension of ['js', 'ts']) {
     'Resolved spells do not occupy a support slot');
   assert.equal((await createHarness({ currentMyLeader: '' })).eligible('equip2'), false);
   scenarios += 5;
+
+  const sent = [];
+  const field = ['ally1', 'ally1', 'ally1', 'ally1', ''];
+  const game = await createHarness({
+    currentMyField: field, currentMySupport: Array(5).fill('equip2'), fragments: 3,
+    room: { send: (name, payload) => sent.push({ name, ...payload }) }
+  });
+  const spell = 'Ajuda do Povo';
+  const play = { name: 'play_card', cardId: spell, cardKind: 'spell' };
+  game.render([spell])[0].onclick();
+  assert.deepEqual(sent, [play], 'A spell does not need a free support slot');
+  const lane = game.add('you-field');
+  for (let i = 0; i < field.length; i++) lane.appendChild(game.add(`slot-${i}`));
+  game.renderLane('you-field', field, null);
+  const drop = id => lane.children[4].ondrop({ preventDefault() {}, dataTransfer: { getData: () => id } });
+  drop('spell2');
+  drop(spell);
+  assert.deepEqual(sent, [play, play], 'Only Ajuda do Povo accepts the free ally slot as a spell drop');
+  scenarios += 2;
 }
 console.log(`Hand playability: ${scenarios} JS/TS scenarios passed (all affordable cards, spending, zero cost, reactive tricks, turn/phase and entry conditions).`);

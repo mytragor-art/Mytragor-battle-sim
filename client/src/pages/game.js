@@ -3275,7 +3275,7 @@ function tryPlayCard(cardId, targetPos) {
         return;
     const cardKind = getCardKind(cardId);
     const lane = laneForCard(cardId);
-    if (lane === "env") {
+    if (lane === "env" || cardKind === "spell") {
         room.send("play_card", { cardId, cardKind });
         return;
     }
@@ -3532,12 +3532,14 @@ function renderLane(zoneId, cards, activeIndex, onClick, hpValues) {
         slotEl.ondrop = null;
         if (zoneId === "you-field" || zoneId === "you-support") {
             const dropLane = zoneId === "you-field" ? "field" : "support";
+            const acceptsDrop = (id) => laneForCard(id) === dropLane
+                || (dropLane === "field" && !cards[index] && resolveCard(id)?.effect === "ajuda_do_povo");
             slotEl.ondragenter = (event) => {
                 event.preventDefault();
                 if (!isMyTurn || currentPhase !== "PREP")
                     return;
                 const draggedCardId = event.dataTransfer?.getData("text/plain") || selectedHandCardId || "";
-                if (!draggedCardId || laneForCard(draggedCardId) !== dropLane)
+                if (!draggedCardId || !acceptsDrop(draggedCardId))
                     return;
                 slotEl.classList.add("dropTarget");
             };
@@ -3546,7 +3548,7 @@ function renderLane(zoneId, cards, activeIndex, onClick, hpValues) {
                 if (!isMyTurn || currentPhase !== "PREP")
                     return;
                 const draggedCardId = event.dataTransfer?.getData("text/plain") || selectedHandCardId || "";
-                if (!draggedCardId || laneForCard(draggedCardId) !== dropLane)
+                if (!draggedCardId || !acceptsDrop(draggedCardId))
                     return;
                 slotEl.classList.add("dropTarget");
             };
@@ -3561,7 +3563,7 @@ function renderLane(zoneId, cards, activeIndex, onClick, hpValues) {
                 const draggedCardId = event.dataTransfer?.getData("text/plain") || selectedHandCardId || "";
                 if (!draggedCardId)
                     return;
-                if (laneForCard(draggedCardId) !== dropLane)
+                if (!acceptsDrop(draggedCardId))
                     return;
                 selectedHandCardId = draggedCardId;
                 if (view.selectedCardEl)

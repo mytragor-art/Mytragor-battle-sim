@@ -289,6 +289,9 @@ adaptativa em todas as telas; mãos muito numerosas permitem rolagem sem ocultar
 Cartas e imagens que não mudaram são reaproveitadas nas atualizações da partida, evitando piscadas
 na mão, no campo e nas pilhas. Compras e entradas reais continuam animadas; estados, custos disponíveis
 e marcadores continuam sendo atualizados normalmente.
+Magias não exigem espaço livre nos suportes. Com uma única vaga entre os aliados, **Ajuda do Povo**
+convoca um **Cidadãos Unidos**. Toque na magia na mão ou arraste-a para a vaga.
+
 Na preparação do seu turno, todas as cartas com custo disponível e condições de entrada atendidas
 recebem brilho, independentemente da seleção. O destaque acompanha os fragmentos restantes a cada
 atualização da partida. Truques reativos não recebem esse brilho: seus gatilhos continuam sendo
